@@ -20,10 +20,15 @@ inline Box key(bool numbers,int r,int i) {
     return {(320-32*n)/2+2+32*i,74+31*r,28,27};
 }
 inline char keyAt(bool numbers,int x,int y) {
-    if (space().hit(x,y)) return ' ';
+    if (x>=0 && x<320 && y>=165 && y<197) return ' ';
     for(int r=0;r<3;r++)
         for(int i=0;row(numbers,r)[i];i++)
-            if(key(numbers,r,i).hit(x,y)) return row(numbers,r)[i];
+        {
+            // Divide the four-pixel gutters evenly between adjacent keys.
+            Box b=key(numbers,r,i);
+            if(x>=b.x-2 && x<b.x+b.w+2 && y>=b.y-2 && y<b.y+b.h+2)
+                return row(numbers,r)[i];
+        }
     return 0;
 }
 }

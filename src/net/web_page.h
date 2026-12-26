@@ -6,6 +6,8 @@ static const char clockPage[] PROGMEM=R"CLOCK(<!doctype html>
 [hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#0b1119;color:#eef4ff;font:16px/1.45 system-ui,sans-serif}main{max-width:780px;margin:auto;padding:28px 16px}header{display:flex;align-items:center;gap:12px;margin:8px 0 26px}svg{color:#65efd0}h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:-1px}h2{font-size:20px}small,p{color:#afbed0;font-size:14px}p{margin:6px 0 15px}form{border:1px solid #2a3646;background:#131d29;border-radius:20px;padding:20px;margin-bottom:14px}label{display:block;font-size:14px;color:#c4d2e3;margin-top:14px}select,input,button{display:block;width:100%;border-radius:10px;padding:12px;font:inherit;min-height:46px;margin-top:6px;background:#0a121e;color:white;border:1px solid #3a485e}button{background:#6aeacc;color:#042a24;font-weight:700;border:0;cursor:pointer;margin-top:18px}button:disabled{opacity:.45;cursor:default}input[type=file]{font-size:14px;padding:9px}::file-selector-button{background:#263a52;color:white;border:0;padding:7px;border-radius:6px}output{display:block;color:#8cf6da;font-size:14px}output:not(:empty){margin-top:12px}.error{color:#ffac97}.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.cols>*{min-width:0}.preview{height:140px;background:#080f18;border:1px dashed #40546a;border-radius:12px;display:grid;place-items:center;color:#8499ad;font-size:14px}img{max-width:154px;max-height:118px}#login{max-width:420px;margin:10vh auto}#code{letter-spacing:5px;font-size:20px}#panels:not([hidden]){display:grid;grid-template-columns:1.1fr 1fr;gap:14px;align-items:start}#location{color:#75edd2}select{padding:10px 5px;font-size:15px}#tools{font-size:12px;color:#8ba1b9;margin-left:auto}#tools:before{content:"● ";color:#65efd0}
 @media(max-width:700px){#panels:not([hidden]){display:block}main{padding-top:15px}form{padding:16px}.cols{gap:6px}.cols label{font-size:13px}}
 #rows{max-height:340px;overflow-y:auto;overscroll-behavior:contain}#notes{grid-column:1/-1}.actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:10px 0}.actions span{flex:1;min-width:60px;overflow-wrap:anywhere}.actions button{margin:0;width:auto;padding:8px;background:#263a52;color:white;min-height:40px}#saveNote{background:#6aeacc;color:#042a24}#rows button:last-child{color:#ffac97}#rows .actions{border-bottom:1px solid #334256;padding-bottom:10px}
+#agenda{grid-column:1/-1}.eventFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.eventFields input{min-width:0}#eventSave{background:#6aeacc;color:#042a24}#eventRows .actions{padding:10px 0;border-top:1px solid #334256}#eventRows button:last-child{color:#ffac97}
+.eventVisibility{display:flex;align-items:center;gap:10px;font-size:16px;min-height:44px;margin-top:6px}.eventVisibility input{width:22px;height:22px;min-height:0;margin:0;padding:0;accent-color:#6aeacc}
 </style></head><body><main>
 <header><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="18" cy="18" r="15"/><path d="M18 8v11l7 4"/></svg><h1>Clock control</h1><span id="tools">Local Wi-Fi</span></header>
 <form id="login"><h2>Connect to your clock</h2><p>On the clock, open Settings → Weather to find the code.</p>
@@ -23,8 +25,18 @@ static const char clockPage[] PROGMEM=R"CLOCK(<!doctype html>
 <form id="upload"><h2>Clock animation</h2><p id="info"></p>
 <div class="preview"><span id="empty">154 × 118 preview</span><img id="preview" hidden alt="Selected animation"></div>
 <label>Choose a GIF<input type="file" id="file" name="gif" required accept=".gif,image/gif"></label>
-<small>Smaller GIFs are welcome. Maximum 320 × 240 pixels. Uploads replace the previous custom GIF. All 24 built-ins stay available.</small>
+<small>Smaller GIFs are welcome. Maximum 320 × 240 pixels. Uploads replace the previous custom GIF. All 26 built-ins stay available.</small>
 <button disabled>Upload to clock</button><output></output></form>
+<form id="agenda"><h2>Calendar events</h2>
+<p>Use the clock’s local time. Leave the time blank for an all-day event.</p>
+<div class="eventFields"><label>Date<input id="eventDate" type="date" min="0001-01-01" max="9999-12-31" required></label>
+<label>Time (optional)<input id="eventTime" type="time"></label></div>
+<label>Title<input id="eventTitle" maxlength="80" placeholder="Birthday dinner" required></label>
+<small id="eventSize">80 UTF-8 bytes maximum</small>
+<label class="eventVisibility"><input id="eventOnClock" type="checkbox" checked>Show on clock</label>
+<small>Uncheck to keep this event in the calendar only.</small>
+<div class="actions"><button id="eventSave">Add event</button><button id="eventCancel" type="button" hidden>Cancel</button><button id="eventRefresh" type="button">Refresh</button></div>
+<output aria-live="polite"></output><div id="eventRows"></div></form>
 <form id="notes"><h2>To-dos &amp; notes</h2>
 <p>Ten slots on your clock. Tap a note on the clock to read its full text.</p>
 <div id="rows"></div>
@@ -58,6 +70,57 @@ function action(parent,label,fn){
 }
 for(const icon of ['📌','✅','❤️','⭐','🛒','🎁','☕','💡','😊','🇺🇦'])
  action(el('emoji'),icon,()=>{draft.setRangeText(icon,draft.selectionStart,draft.selectionEnd,'end');draft.focus();countBytes()});
+const agenda=el('agenda'),ed=el('eventDate'),et=el('eventTime'),titleInput=el('eventTitle');
+let appointments=[],clockDate='',eventEdit=-1,savingEvent=false;
+function editEvent(i){
+ eventEdit=i;
+ const e=appointments[i];
+ el("eventOnClock").checked=!e || e.showOnClock!==false;
+ ed.value=e?e.date:clockDate;et.value=e?e.time:'';titleInput.value=e?e.title:'';
+ el('eventSave').textContent=e?'Save changes':'Add event';
+ el('eventCancel').hidden=!e;titleInput.oninput();
+ if(e)titleInput.focus()
+}
+titleInput.oninput=()=>{
+ const size=new TextEncoder().encode(titleInput.value.trim()).length;
+ el('eventSize').textContent=size+' / 80 UTF-8 bytes';
+ titleInput.setCustomValidity(size>80?'Shorten the title.':size?'':'Enter a title.')
+};
+function renderEvents(){
+ const box=el('eventRows');box.replaceChildren();
+ appointments.map((e,i)=>({...e,i})).filter(e=>e.title)
+ .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
+ .forEach(e=>{
+  const row=document.createElement('div'),label=document.createElement('span');
+  row.className='actions';
+  label.textContent=e.date+' · '+(e.time||'All day')+' — '+e.title+(e.showOnClock===false?' · Calendar only':'');
+  row.append(label);
+  action(row,'Edit',()=>{if(!savingEvent)editEvent(e.i)});
+  action(row,'Delete',()=>{if(confirm('Delete this event?'))updateEvents('delete',e.i)});
+  box.append(row)
+ });
+ if(!box.children.length)box.textContent='No events yet.'
+}
+async function updateEvents(op='',i=-1){
+ if(savingEvent)return;
+ savingEvent=true;say(agenda,'');
+ const controls=Array.from(agenda.elements).filter(x=>x.tagName!=='OUTPUT');
+ controls.forEach(x=>x.disabled=true);
+ try{
+  if(op){
+   if(i<0)throw Error('All 12 slots are full. Delete an event first.');
+   await api('/events',new URLSearchParams({op,slot:i,version:appointments[i].version,date:ed.value,time:et.value,title:titleInput.value.trim(),showOnClock:el("eventOnClock").checked?"1":"0"}))
+  }
+  const data=JSON.parse(await api('/events'));
+  appointments=data.events;clockDate=data.today;
+  editEvent(-1);renderEvents();
+  if(op)say(agenda,op==='delete'?'Event deleted.':'Event saved.')
+ }catch(e){say(agenda,e.message,true)}
+ finally{controls.forEach(x=>x.disabled=false);savingEvent=false}
+}
+agenda.onsubmit=e=>{e.preventDefault();updateEvents('save',eventEdit<0?appointments.findIndex(a=>!a.title):eventEdit)};
+el('eventCancel').onclick=()=>editEvent(-1);
+el('eventRefresh').onclick=()=>updateEvents();
 function previewBits(text){
  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=16;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
@@ -196,7 +259,7 @@ file.onchange=async()=>{
 };
 function submit(form,fn){form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('button');b.disabled=true;say(form,'Working…');
  try{await fn()}catch(e){say(form,e.message,true)}finally{b.disabled=form===upload&&!clip}}}
-submit(login,async()=>{token=el('code').value;await load();edit(-1);await change();login.hidden=true;el('panels').hidden=false;el('code').value='';say(login,'')});
+submit(login,async()=>{token=el('code').value;await load();edit(-1);await change();await updateEvents();login.hidden=true;el('panels').hidden=false;el('code').value='';say(login,'')});
 submit(weather,async()=>{const msg=await api('/weather',new URLSearchParams(new FormData(weather)));await load();say(weather,msg)});
 submit(upload,async()=>{
  if(!clip)throw Error('Select a valid GIF first.');

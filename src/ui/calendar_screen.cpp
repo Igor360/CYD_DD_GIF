@@ -1,3 +1,4 @@
+#include "../data/events.h"
 #include "note_font.h"
 #include "note_layout.h"
 #include "../data/notes.h"
@@ -13,8 +14,9 @@ Month view{2000,1}, today{2000,1};
 int todayDay=0;
 unsigned long checked=0;
 bool followToday=true;
-enum Mode { Monthly, Annual, List, Reader };
+enum Mode { Monthly, Annual, List, Reader, EventDay };
 Mode mode=Monthly;
+NoteLayout::Cell cells[120];
 struct VisibleNote { int slot; uint32_t version; };
             // Palette shared with previewBits(). Index zero is transparent.
             static const uint16_t colors[]={0,0x1906,0xffff,0xf986,0xfc84,0xfee4,
@@ -39,6 +41,26 @@ const char *const months[]={"January","February","March","April","May","June",
                             "July","August","September","October","November","December"};
 const char *const days[]={"Mo","Tu","We","Th","Fr","Sa","Su"};
 
+char agendaDate[12]{},hiddenDate[12]{},bannerDate[12]{};
+int agendaIndex=0;
+int displayedSlot=-1;
+uint32_t displayedVersion=0;
+bool saveFailed=false;
+constexpr int eventButtonY=164;
+bool showAction(const Agenda::Event &e){
+    return e.calendarOnly || !strcmp(agendaDate,hiddenDate);
+}
+bool bannerShown=false;
+unsigned long bannerStart=0;
+void eventGlyph(uint32_t cp,int x,int y,uint16_t color){
+    if(cp==0x110000){drawFlag(x,y+6,10,4,Notes::swapFlag());return;}
+    const auto rows=noteFont[NoteLayout::glyph(cp)];
+    for(int r=0;r<22;r++)for(int b=0;b<12;b++)
+        if(rows[r]&(1<<b))tft.drawPixel(x+b,y+r,color);
+}
+void monthDate(char *out,int day){
+    snprintf(out,12,"%04d-%02d-%02d",view.year,view.month,day);
+}
 bool readDate(){
     checked=millis();
     time_t now=time(nullptr);
@@ -53,6 +75,7 @@ bool readDate(){
 }
 
 void drawCalendar(){
+    Agenda::changed=false;
     const uint16_t bg=getBgColor(),fg=getTextColor();
     const bool light=bg==TFT_WHITE || fg==TFT_BLACK;
     const uint16_t accent=light?0x032A:0x4F39, muted=light?0x8430:0x632E;
@@ -62,6 +85,42 @@ void drawCalendar(){
     tft.setTextSize(1);
     tft.setTextDatum(MC_DATUM);
     tft.setTextColor(fg,bg);
+    if(mode==EventDay){
+        int slots[Agenda::capacity];
+        int count=Agenda::indices(agendaDate,slots);
+        if(agendaIndex>=count)agendaIndex=0;
+        displayedSlot=count?slots[agendaIndex]:-1;
+        displayedVersion=count?Agenda::entries[displayedSlot].version:0;
+        tft.drawString(agendaDate,160,17,4);
+        tft.drawFastHLine(8,36,304,muted);
+        if(count){
+            const auto &e=Agenda::entries[slots[agendaIndex]];
+            char meta[48];
+            snprintf(meta,sizeof meta,"%s     %d / %d",*e.time?e.time:"All day",agendaIndex+1,count);
+            tft.setTextColor(accent,bg);
+            tft.drawString(saveFailed?"Save failed. Tap to retry.":meta,160,50,2);
+            int n=NoteLayout::layout(e.title,cells);
+            // Fall back to character wrapping when word breaks would cover the button.
+            const bool tight=n && cells[n-1].y>=4;
+            for(int i=0;i<n;i++){
+                int x=tight?(i%25)*12:cells[i].x;
+                int line=tight?i/25:cells[i].y;
+                eventGlyph(cells[i].cp,10+x,64+22*line,fg);
+            }
+            const bool show=showAction(e);
+            if(show)tft.fillRoundRect(6,eventButtonY,308,34,7,accent);
+            else tft.drawRoundRect(6,eventButtonY,308,34,7,accent);
+            tft.setTextColor(show?(light?TFT_WHITE:TFT_BLACK):accent,show?accent:bg);
+            tft.drawString(show?"Show on clock":"Hide from clock",160,181,2);
+        }else tft.drawString("No events",160,106,2);
+        const char *labels[]={"Back","Previous","Next"};
+        for(int i=0;i<3;i++){
+            tft.setTextColor(i && count<2?muted:fg,bg);
+            tft.drawRoundRect(5+105*i,203,100,33,7,muted);
+            tft.drawString(labels[i],55+105*i,219,2);
+        }
+        return;
+    }
     char title[32];
     snprintf(title,sizeof(title),"%s %d",months[view.month-1],view.year);
     if(mode==Annual)snprintf(title,sizeof(title),"%d",view.year);
@@ -71,7 +130,6 @@ void drawCalendar(){
         if(!Notes::read(openRow.slot,item)||item.version!=openRow.version){
             mode=List;noteError="List changed. Reopen note.";drawCalendar();return;
         }
-        static NoteLayout::Cell cells[120];
         int count=NoteLayout::layout(item.text,cells);
         pages=count?1+cells[count-1].y/7:1;
         tft.drawString(item.done?"Completed":"To-do",160,16,2);
@@ -208,6 +266,11 @@ void drawCalendar(){
             if(mark)tft.fillRoundRect(x-17,y-10,35,21,6,accent);
             tft.setTextColor(mark?(light?TFT_WHITE:TFT_BLACK):(!here?muted:(c>=5?weekend:fg)),mark?accent:bg);
             tft.drawString(String(value),x,y,2);
+            if(here){
+                char date[12];monthDate(date,n);
+                int slots[Agenda::capacity];
+                if(Agenda::indices(date,slots))tft.fillCircle(x+13,y+5,2,mark?bg:accent);
+            }
         }
     }
     tft.drawFastHLine(7,58,306,muted);
@@ -231,6 +294,7 @@ void openCalendar(){
     drawCalendar();
 }
 bool refreshCalendar(){
+    if(Agenda::changed){drawCalendar();return true;}
     if((mode==List || mode==Reader) && Notes::changed){drawCalendar();return true;}
     if(millis()-checked<1000 || !readDate())return false;
     drawCalendar();
@@ -245,6 +309,36 @@ void scrollNotes(int steps){
     drawCalendar();
 }
 bool calendarBack(int x,int y){
+    if(mode==EventDay){
+        int slots[Agenda::capacity],count=Agenda::indices(agendaDate,slots);
+        saveFailed=false;
+        if(y>=200){
+            if(x<107)mode=Monthly;
+            else if(count)agendaIndex=(agendaIndex+count+(x<213?-1:1))%count;
+        }else if(y>=eventButtonY && y<198 && x>=6 && x<314 && agendaIndex<count){
+            const int slot=slots[agendaIndex];
+            auto event=Agenda::entries[slot];
+            // A web edit may have reordered the list since the last redraw.
+            if(slot==displayedSlot && event.version==displayedVersion){
+                const bool show=showAction(event);
+                const uint32_t calendarOnly=show?0u:1u;
+                if(event.calendarOnly!=calendarOnly){
+                    event.calendarOnly=calendarOnly;
+                    if(++event.version==0)event.version=1;
+                    saveFailed=!Agenda::save(slot,event);
+                }
+                if(!saveFailed && show && !strcmp(hiddenDate,agendaDate))hiddenDate[0]=0;
+            }
+        }
+        drawCalendar();return false;
+    }
+    if(mode==Monthly && y>=60 && y<198 && x>=6 && x<314){
+        int n=(y-60)/23*7+(x-6)/44-view.firstColumn()+1;
+        if(n>=1&&n<=view.length()){
+            monthDate(agendaDate,n);agendaIndex=0;saveFailed=false;mode=EventDay;drawCalendar();
+        }
+        return false;
+    }
     if(mode==Reader){
         if(y<200)return false;
         if(x<107)mode=List;
@@ -303,4 +397,83 @@ bool calendarBack(int x,int y){
     }else return false;
     drawCalendar();
     return false;
+}
+
+extern bool isDigitalClock;
+static EventBanner::View bannerView=EventBanner::View::Dashboard;
+bool hasClockEvent(const struct tm &ti){
+    char date[12]={};
+    int slots[Agenda::capacity];
+    return strftime(date,sizeof date,"%Y-%m-%d",&ti) && strcmp(date,hiddenDate) && Agenda::indices(date,slots,true)>0;
+}
+static void clearEventStrip(){
+    // Column 155 is outside both the weather tile and the digital banner.
+    // Copy its row colors to preserve the background on gradient themes.
+    for(int y=EventBanner::top(true);y<EventBanner::top(true)+EventBanner::height;++y)
+        tft.drawFastHLine(EventBanner::left,y,EventBanner::width,tft.readPixel(EventBanner::left-1,y));
+}
+bool hideEventBanner(int x,int y){
+    const auto box=EventBanner::layout(bannerView,isDigitalClock);
+    if(!bannerShown || !box.contains(x,y))return false;
+    if(bannerView!=EventBanner::View::Dashboard)tft.fillRect(box.x,box.y,box.w,EventBanner::height,getBgColor());
+    else if(isDigitalClock)clearEventStrip();
+    strcpy(hiddenDate,bannerDate);
+    bannerShown=false;
+    return true;
+}
+bool updateEventBanner(const struct tm &ti,bool redraw,EventBanner::View screen){
+    const auto box=EventBanner::layout(screen,isDigitalClock);
+    if(screen!=bannerView){
+        bannerView=screen;
+        bannerShown=false;
+        redraw=true;
+        bannerStart=millis();
+    }
+    static int index=0,previous=-1;
+    char date[12]={};
+    if(!strftime(date,sizeof date,"%Y-%m-%d",&ti))return false;
+    if(strcmp(date,bannerDate)||Agenda::changed){
+        if(strcmp(date,bannerDate))hiddenDate[0]=0;
+        strcpy(bannerDate,date);
+        index=0;previous=-1;bannerStart=millis();
+        Agenda::changed=false;
+    }
+    int slots[Agenda::capacity];
+    int count=Agenda::indices(date,slots,true);
+    if(!count||!strcmp(hiddenDate,date)){
+        if(!bannerShown)return false;
+        bannerShown=false;
+        if(screen==EventBanner::View::Date)return true; // Already redrawn with full date.
+        if(screen==EventBanner::View::Animation){
+            tft.fillRect(box.x,box.y,box.w,EventBanner::height,getBgColor());
+            return true;
+        }
+        if(isDigitalClock){clearEventStrip();return true;}
+        tft.fillRect(155,160,165,24,getBgColor());
+        char text[32];strftime(text,sizeof text,"%B %d, %Y",&ti);
+        tft.setTextDatum(MC_DATUM);tft.setFreeFont(nullptr);tft.setTextSize(1);
+        tft.setTextColor(getTextColor(),getBgColor());
+        tft.drawString(text,230,175,2);
+        return true;
+    }
+    if(index>=count)index=0;
+    const auto &e=Agenda::entries[slots[index]];
+    char line[90];
+    snprintf(line,sizeof line,"%s%s%s",e.time,*e.time?" ":"",e.title);
+    int n=NoteLayout::layout(line,cells);
+    int last=n>box.columns()?n-box.columns():0;
+    unsigned long elapsed=millis()-bannerStart;
+    if(elapsed>=5000UL+last*300UL && (count>1||last)){
+        index=(index+1)%count;bannerStart=millis();previous=-1;
+        return updateEventBanner(ti,true,screen);
+    }
+    int start=elapsed<2000?0:int((elapsed-2000)/300);
+    if(start>last)start=last;
+    if(!redraw&&bannerShown&&previous==start)return false;
+    previous=start;bannerShown=true;
+    tft.fillRoundRect(box.x,box.y,box.w,EventBanner::height,5,0x11ea);
+    tft.fillCircle(box.x+7,box.y+12,3,0xff60);
+    for(int j=0;j<box.columns()&&start+j<n;j++)
+        eventGlyph(cells[start+j].cp,box.x+15+j*12,box.y+1,TFT_WHITE);
+    return true;
 }

@@ -463,7 +463,7 @@ void drawWeatherSection() {
     }
 }
 
-void drawDateClock(const struct tm &ti) {
+void drawDateClock(const struct tm &ti,bool withEvent) {
     const uint16_t bg=getBgColor(), fg=themeMode==THEME_YELLOW?TFT_BLACK:getTextColor();
     clearCanvas(bg);
     tft.setFreeFont(nullptr);
@@ -495,6 +495,11 @@ void drawDateClock(const struct tm &ti) {
         stroke(ti.tm_min+ti.tm_sec/60.f,0,65,1,fg);
         stroke(ti.tm_sec,-10,68,0,getSecHandColor());
         tft.fillCircle(160,88,4,fg);
+    }
+    if(withEvent){
+        strftime(label,sizeof(label),"%a, %d %b %Y",&ti);
+        tft.drawString(label,160,190,4);
+        return;
     }
     strftime(label,sizeof(label),"%A",&ti);
     tft.drawString(label,160,191,4);

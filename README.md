@@ -5,6 +5,14 @@ See [WEB-UI.md](WEB-UI.md) for the local weather and GIF controls.
 
 A "desk ornament" using the infamous Cheap Yellow Display to show time, date, moon phase, special days and weather information.
 
+## Supported display
+
+Version **3.0.3** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
+
+The project uses TFT_eSPI with `ST7789_DRIVER`, RGB color order and a 20 MHz HSPI display clock. The native panel size is 240 × 320 pixels. The firmware rotates it to **320 × 240 landscape**. Keep the native width and height in [include/User_Setup.h](include/User_Setup.h). PlatformIO loads this file for both the firmware and TFT_eSPI.
+
+If your display uses an ILI9341 controller, choose a matching driver and board pin configuration before building.
+
 ## Installing
 
 To install a pre-built binary, click the "Latest" button by "Releases" and scroll down to "Assets".
@@ -56,6 +64,16 @@ Or, tap "Other" and enter the SSID and password of the network.
 
 When connected, the green dot at the top right of the display will be shown as confirmation.
 
+## On-screen tap guide
+
+Tap the dashboard gear, then tap **?** in the upper-right corner of Settings. Tap any box on the miniature dashboard to see what that area does. The guide does not trigger the actual action. Use **Next** and **Previous** to explore the clock views, weather, calendar, to-dos, events and web controls. **Close** returns to Settings at the same scroll position. The guide also closes after three minutes of inactivity.
+
+## Touch controls
+
+The XPT2046 is polled every 5 ms in a background task. Short taps can be captured during display refreshes. The input filter waits for two nearby readings and ignores brief pressure drops. Lift your finger between taps. On the to-do list, swipe vertically to scroll or tap and release to select an item.
+
+If touches consistently land beside the intended control, open Settings, scroll down and choose Calibrate. Use a resistive stylus or fingernail on the center of each target. Calibration is saved separately for each screen orientation.
+
 ## Options
 
 Tapping the gear icon at the bottom right will take you to a set of menus for setting various options. They are pretty self explanatory so explore away.
@@ -93,6 +111,10 @@ It has been completely refactored for maintainability and ease of feature additi
 ---
 
 # Release Notes
+
+## v3.0.3
+
+The dashboard now includes 26 built-in animations. Tap the animation to cycle through them. [Twinkle Tree Black](examples/twinkle-tree-black.gif) and [Neon Drop](examples/neon-drop.gif) follow Orbit. Both are embedded in the firmware and can also be uploaded individually from the examples folder. See [GIF.md](GIF.md) for the complete playlist.
 
 ## v2.1.1 — 2026-04-11
 
@@ -269,3 +291,9 @@ The data comes from [Open-Meteo](https://open-meteo.com/) during the normal weat
 Tap the current temperature, choose a day and tap the graph to select an hour. The icon next to the time shows the expected conditions at that hour. Tap Details to see the larger illustration, condition description, temperature, feels-like temperature, precipitation chance, humidity, wind speed and local sunrise and sunset. Use the hour controls to move across midnight or Graph to return. Temperatures and wind speeds follow your weather settings.
 
 The weekly precipitation column shows the highest hourly probability for each day. Missing values display as dashes. If memory is low, the clock retries with a smaller forecast before falling back to the dashboard.
+
+### Calendar events
+
+Connect to the clock's web UI using the code in Settings → Weather. In Calendar events, select the date, add an optional local start time, enter a title and choose Add event. Leave time empty for all-day entries. **Show on clock** is checked by default. Uncheck it and save to keep an event in the calendar without showing it on the dashboard. Existing events remain enabled. Tapping the banner still temporarily hides all enabled events for today. Edit or delete saved events from the same panel. The clock stores up to 12 single-date events with titles up to 80 UTF-8 bytes each. English and Ukrainian titles are supported. Old entries remain until deleted.
+
+On the digital dashboard, today's events rotate above the time, below the Wi-Fi indicator. The date remains visible below the seconds. The analog dashboard uses the date line for events. Long titles scroll. Tap the banner to hide it for the rest of the day or until restart. The event stays saved. Tap the week line to open the calendar while the banner is visible. A dot identifies dates with events. Tap the date to browse its events with Previous and Next. Tap **Show on clock** or **Hide from clock** above the navigation buttons to change the selected event’s visibility. This saves the same setting as the web checkbox. Refresh the web UI to see changes. Show on clock also restores temporarily dismissed banners for that date. Events with Show on clock enabled also appear above the animation on the animation screen and below a compact date on the clock-only screen. Tap a banner in any view to hide today’s events across all three screens. When no events are visible, the original layouts return.

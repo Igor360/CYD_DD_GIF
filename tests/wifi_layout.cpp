@@ -5,6 +5,8 @@ void check(Box b) {
     assert(b.x>=0 && b.x+b.w<=320 && b.y>=0 && b.y+b.h<=240);
 }
 int main(){
+    assert(keyAt(false,30,80)=='q' && keyAt(false,32,80)=='w');
+    assert(keyAt(false,4,102)=='q' && keyAt(false,30,166)==' ');
     for(int mode=0;mode<2;mode++){
         for(int r=0;r<3;r++)for(int i=0;row(mode,r)[i];i++){
             Box b=key(mode,r,i);check(b);

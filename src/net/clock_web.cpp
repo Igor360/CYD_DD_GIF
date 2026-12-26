@@ -1,3 +1,4 @@
+#include "../data/events.h"
 #include "../data/notes.h"
 #include "clock_web.h"
 #include <WebServer.h>
@@ -77,6 +78,57 @@ int indexArg(const char *name,int count) {
     if(!s.length() || s.length()>4) return -1;
     int i=s.toInt();
     return i>=0 && i<count && s==String(i)?i:-1;
+}
+void listEvents(){
+    if(!check())return;
+    if(!Agenda::load())return reply(500,"Calendar storage unavailable.");
+    JsonDocument doc;
+    auto rows=doc["events"].to<JsonArray>();
+    time_t now=time(nullptr);
+    struct tm ti{};
+    char today[12]={};
+    if(localtime_r(&now,&ti)&&ti.tm_year>=100)strftime(today,sizeof today,"%Y-%m-%d",&ti);
+    doc["today"]=String(today);
+    for(const auto &e:Agenda::entries){
+        auto row=rows.add<JsonObject>();
+        row["version"]=String(e.version);
+        row["date"]=String(e.date);
+        row["time"]=String(e.time);
+        row["title"]=String(e.title);
+        row["showOnClock"]=!e.calendarOnly;
+    }
+    if(doc.overflowed())return reply(503,"Calendar memory unavailable.");
+    String body;serializeJson(doc,body);
+    web.sendHeader("Cache-Control","no-store");
+    web.send(200,"application/json; charset=utf-8",body);
+}
+void saveEvent(){
+    if(!check())return;
+    int slot=indexArg("slot",Agenda::capacity);
+    if(slot<0)return reply(400,"Invalid slot.");
+    if(!Agenda::load())return reply(500,"Calendar storage unavailable.");
+    auto &old=Agenda::entries[slot];
+    if(web.arg("version")!=String(old.version))return reply(409,"Events changed. Refresh the list.");
+    Agenda::Event e{};
+    String op=web.arg("op");
+    if(op=="save"){
+        String date=web.arg("date"),timeText=web.arg("time"),title=web.arg("title");
+        title.trim();
+        if(!Agenda::validDate(date.c_str())||!Agenda::validTime(timeText.c_str())||
+           !title.length()||title.length()>80)return reply(400,"Check the date, time and title (80 UTF-8 bytes maximum).");
+        date.toCharArray(e.date,sizeof e.date);
+        timeText.toCharArray(e.time,sizeof e.time);
+        title.toCharArray(e.title,sizeof e.title);
+        e.calendarOnly=old.calendarOnly;
+        if(web.hasArg("showOnClock")){
+            const String flag=web.arg("showOnClock");
+            if(flag!="0" && flag!="1")return reply(400,"Invalid visibility.");
+            e.calendarOnly=flag=="0";
+        }
+        e.version=esp_random()|1u;
+    }else if(op!="delete"||!old.version)return reply(400,"Invalid event.");
+    if(!Agenda::save(slot,e))return reply(500,"Cannot save event. Check free storage.");
+    reply(200,"Saved.");
 }
 void listNotes(){
     if(!check())return;
@@ -271,6 +323,8 @@ void clockWebPoll(){
             web.send_P(200,"text/html; charset=utf-8",clockPage);
         });
         web.on("/state",HTTP_GET,state);
+        web.on("/events",HTTP_GET,listEvents);
+        web.on("/events",HTTP_POST,saveEvent);
         web.on("/notes",HTTP_GET,listNotes);
         web.on("/notes",HTTP_POST,saveNote);
         web.on("/cities",HTTP_GET,listCities);

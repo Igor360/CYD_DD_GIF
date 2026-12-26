@@ -1,3 +1,5 @@
+#include "tap_guide.h"
+#include "../hal/touch_input.h"
 #include "../net/clock_web.h"
 #include "touch_handler.h"
 #include "wifi_layout.h"
@@ -95,7 +97,7 @@ extern int  autoDimEnd;
 extern int  autoDimLevel;
 
 // Touch calibration
-extern XPT2046_Touchscreen ts;
+
 extern int touchXMin;
 extern int touchXMax;
 extern int touchYMin;
@@ -234,19 +236,19 @@ static void drawCalTarget( int cx, int cy, uint16_t color ) {
 
 static TS_Point waitCalTouch() {
     // Drain any held touch first
-    while ( ts.touched() ) {
+    while ( TouchInput::rawPoint().z ) {
         delay( 10 );
     }
     // Wait for a new touch with sufficient pressure
     TS_Point p;
     do {
-        while ( !ts.touched() ) {
+        while ( !TouchInput::rawPoint().z ) {
             delay( 10 );
         }
         delay( 40 );   // brief settle
-        p = ts.getPoint();
+        p = TouchInput::rawPoint();
     } while ( p.z < 200 );
-    while ( ts.touched() ) {
+    while ( TouchInput::rawPoint().z ) {
         delay( 10 );    // wait for release
     }
     return p;
@@ -554,6 +556,7 @@ void drawSettingsScreen() {
         tft.drawRoundRect( 230, 180, 50, 50, 4, TFT_BLUE );
         drawArrowDown( 230, 180, TFT_BLUE );
     }
+    TapGuide::drawButton();
 }
 
 void drawWeatherScreen() {
@@ -1584,7 +1587,6 @@ void handleKeyboardTouch( int x, int y ) {
                     drawCustomCountryInput(); // Full redraw to keep visual consistent
                 }
 
-                delay( UI_DEBOUNCE_MS );
                 return;
             }
         }
@@ -1606,7 +1608,6 @@ void handleKeyboardTouch( int x, int y ) {
             drawCustomCountryInput();
         }
 
-        delay( UI_DEBOUNCE_MS );
         return;
     }
 
@@ -1630,7 +1631,6 @@ void handleKeyboardTouch( int x, int y ) {
             drawCustomCountryInput();
         }
 
-        delay( UI_DEBOUNCE_MS );
         return;
     }
 
@@ -1649,7 +1649,6 @@ void handleKeyboardTouch( int x, int y ) {
             drawCustomCountryInput();
         }
 
-        delay( UI_DEBOUNCE_MS );
         return;
     }
 
@@ -1675,7 +1674,6 @@ void handleKeyboardTouch( int x, int y ) {
             }
         }
 
-        delay( UI_DEBOUNCE_MS );
         return;
     }
 
@@ -1727,7 +1725,6 @@ void handleKeyboardTouch( int x, int y ) {
             }
         }
 
-        delay( UI_DEBOUNCE_MS );
         return;
     }
 
@@ -1794,7 +1791,6 @@ void handleKeyboardTouch( int x, int y ) {
             drawCountrySelection();
         }
 
-        delay( UI_DEBOUNCE_MS );
         return;
     }
 
@@ -1803,7 +1799,7 @@ void handleKeyboardTouch( int x, int y ) {
         log_d( "[KEYBOARD] SHOW/HIDE password toggled" );
         showPassword = !showPassword;
         drawKeyboardScreen();
-        delay( UI_DEBOUNCE_MS );
+
         return;
     }
 }

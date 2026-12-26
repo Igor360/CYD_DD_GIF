@@ -11,4 +11,4 @@ void drawDigitalClock( int h, int m, int s );
 void updateHands( int h, int m, int s );
 void drawWeatherSection();
 
-void drawDateClock(const struct tm &ti);
+void drawDateClock(const struct tm &ti,bool withEvent);

@@ -1,3 +1,4 @@
+#include "../hal/touch_input.h"
 #include "calendar_screen.h"
 #include "wifi_layout.h"
 #include <XPT2046_Touchscreen.h>
@@ -27,7 +28,7 @@
 // Externs — all defined in main.cpp
 // ---------------------------------------------------------------------------
 #include "../ui/display_output.h"
-extern XPT2046_Touchscreen ts;
+
 extern bool       isWhiteTheme;
 extern int        themeMode;
 extern uint16_t   blueLight;
@@ -171,7 +172,7 @@ void handleTouch( int x, int y ) {
             if ( updateAvailable && x >= 295 && x <= 325 && y >= 10 && y <= 30 ) {
                 currentState = FIRMWARE_SETTINGS;
                 drawFirmwareScreen();
-                delay( UI_DEBOUNCE_MS );
+
             }
             // Settings button
             else if ( x >= 270 && x <= 320 && y >= 200 && y <= 240 ) {
@@ -191,7 +192,7 @@ void handleTouch( int x, int y ) {
                 if ( getLocalTime( &ti ) ) {
                     updateHands( ti.tm_hour, ti.tm_min, ti.tm_sec );
                 }
-                delay( TOUCH_DEBOUNCE_MS );
+
             }
             // Touch on seconds area — toggle seconds visibility (digital mode only).
             // secY≈138, DSEG7 15pt height=29px → bbox y=124..152; use generous hit region.
@@ -205,7 +206,7 @@ void handleTouch( int x, int y ) {
                 if ( getLocalTime( &ti ) ) {
                     updateHands( ti.tm_hour, ti.tm_min, ti.tm_sec );
                 }
-                delay( TOUCH_DEBOUNCE_MS );
+
             }
             break;
         }
@@ -215,19 +216,19 @@ void handleTouch( int x, int y ) {
             if ( x >= 230 && x <= 280 && y >= 125 && y <= 175 ) {
                 currentState = CLOCK;
                 lastSec = -1;
-                delay( UI_DEBOUNCE_MS );
+
             }
             // Up arrow
             else if ( menuOffset > 0 && x >= 230 && x <= 280 && y >= 70 && y <= 120 ) {
                 menuOffset--;
                 drawSettingsScreen();
-                delay( UI_DEBOUNCE_MS );
+
             }
             // Down arrow
             else if ( menuOffset < 2 && x >= 230 && x <= 280 && y >= 180 && y <= 230 ) {
                 menuOffset++;
                 drawSettingsScreen();
-                delay( UI_DEBOUNCE_MS );
+
             }
             // Detect taps on menu items
             else {
@@ -265,12 +266,12 @@ void handleTouch( int x, int y ) {
 
                             case 5: // Calibrate
                                 runTouchCalibration();
+                                TouchInput::flush();
                                 menuOffset = 0;
                                 drawSettingsScreen();
                                 break;
                         }
 
-                        delay( UI_DEBOUNCE_MS );
                         break;  // Exit for loop
                     }
                 }
@@ -335,7 +336,7 @@ void handleTouch( int x, int y ) {
                     showPassword=keyboardNumbers=keyboardShift=false;
                     currentState=KEYBOARD;
                     drawKeyboardScreen();
-                    delay(TOUCH_DEBOUNCE_MS);
+
                     return;
                 }
                 showPassword=false;
@@ -368,10 +369,10 @@ void handleTouch( int x, int y ) {
                     currentState = WIFICONFIG;
                     drawInitialSetup();
                 }
-                delay( TOUCH_DEBOUNCE_MS );
+
                 return;
             }
-            delay(UI_DEBOUNCE_MS);
+
             break;
         }
 
@@ -385,7 +386,7 @@ void handleTouch( int x, int y ) {
                     prefs.putBool( "weatherUnitF", weatherUnitF );
                     prefs.end();
                     drawWeatherScreen();
-                    delay( TOUCH_DEBOUNCE_MS );
+
                 }
                 break;
             }
@@ -397,7 +398,7 @@ void handleTouch( int x, int y ) {
                     prefs.putBool( "weatherUnitF", weatherUnitF );
                     prefs.end();
                     drawWeatherScreen();
-                    delay( TOUCH_DEBOUNCE_MS );
+
                 }
                 break;
             }
@@ -411,7 +412,7 @@ void handleTouch( int x, int y ) {
                     prefs.putBool( "weatherUnitMph", weatherUnitMph );
                     prefs.end();
                     drawWeatherScreen();
-                    delay( TOUCH_DEBOUNCE_MS );
+
                 }
                 break;
             }
@@ -423,7 +424,7 @@ void handleTouch( int x, int y ) {
                     prefs.putBool( "weatherUnitMph", weatherUnitMph );
                     prefs.end();
                     drawWeatherScreen();
-                    delay( TOUCH_DEBOUNCE_MS );
+
                 }
                 break;
             }
@@ -437,7 +438,7 @@ void handleTouch( int x, int y ) {
                     prefs.putBool( "weatherUnitInHg", weatherUnitInHg );
                     prefs.end();
                     drawWeatherScreen();
-                    delay( TOUCH_DEBOUNCE_MS );
+
                 }
                 break;
             }
@@ -449,7 +450,7 @@ void handleTouch( int x, int y ) {
                     prefs.putBool( "weatherUnitInHg", weatherUnitInHg );
                     prefs.end();
                     drawWeatherScreen();
-                    delay( TOUCH_DEBOUNCE_MS );
+
                 }
                 break;
             }
@@ -461,7 +462,7 @@ void handleTouch( int x, int y ) {
                 coordEditingLon = false;
                 currentState = COORDSINPUT;
                 drawCoordInputScreen();
-                delay( TOUCH_DEBOUNCE_MS );
+
                 break;
             }
 
@@ -521,7 +522,7 @@ void handleTouch( int x, int y ) {
             if ( x >= bw + 5 && x <= bw + 5 + bw - 5 && y >= by && y <= by + bh ) {
                 coordEditingLon = !coordEditingLon;
                 drawCoordInputScreen();
-                delay( UI_DEBOUNCE_MS );
+
                 return;
             }
 
@@ -543,7 +544,7 @@ void handleTouch( int x, int y ) {
                 }
                 currentState = WEATHERCONFIG;
                 drawWeatherScreen();
-                delay( TOUCH_DEBOUNCE_MS );
+
                 return;
             }
 
@@ -551,7 +552,7 @@ void handleTouch( int x, int y ) {
             if ( x >= 3 * bw + 5 && x <= 3 * bw + 5 + bw - 5 && y >= by && y <= by + bh ) {
                 currentState = WEATHERCONFIG;
                 drawWeatherScreen();
-                delay( UI_DEBOUNCE_MS );
+
                 return;
             }
             break;
@@ -583,7 +584,7 @@ void handleTouch( int x, int y ) {
                 prefs.putString( "posixTZ", posixTZ );
                 prefs.end();
                 drawRegionalScreen();
-                delay( UI_DEBOUNCE_MS );
+
             }
             else if ( !regionAutoMode && x >= 155 && x <= 183 && y >= 172 && y <= 188 ) {
                 gmtOffset_sec -= 3600;
@@ -604,7 +605,7 @@ void handleTouch( int x, int y ) {
                 prefs.putString( "posixTZ", posixTZ );
                 prefs.end();
                 drawRegionalScreen();
-                delay( UI_DEBOUNCE_MS );
+
             }
             else if ( !regionAutoMode && x >= 195 && x <= 267 && y >= 172 && y <= 188 ) {
                 manualDstActive = !manualDstActive;
@@ -619,7 +620,7 @@ void handleTouch( int x, int y ) {
                 prefs.putString( "posixTZ", posixTZ );
                 prefs.end();
                 drawRegionalDstButton();
-                delay( UI_DEBOUNCE_MS );
+
             }
             else if ( x >= 40 && x <= 145 && y >= 205 && y <= 235 ) {
                 if ( regionAutoMode ) {
@@ -633,8 +634,8 @@ void handleTouch( int x, int y ) {
                         drawSyncOverlay( syncErr, true );
                         // Wait for OK tap
                         while ( true ) {
-                            if ( ts.tirqTouched() && ts.touched() ) {
-                                TS_Point p = ts.getPoint();
+                            if ( TouchInput::rawPoint().z>0 ) {
+                                TS_Point p = TouchInput::rawPoint();
                                 int tx = constrain( map( p.x, touchXMin, touchXMax, 0, 320 ), 0, 319 );
                                 int ty = constrain( map( p.y, touchYMin, touchYMax, 0, 240 ), 0, 239 );
                                 if ( tx >= 110 && tx <= 210 && ty >= 134 && ty <= 158 ) {
@@ -643,8 +644,9 @@ void handleTouch( int x, int y ) {
                             }
                             delay( 50 );
                         }
-                        delay( UI_DEBOUNCE_MS );
+
                     }
+                    TouchInput::flush();
                     clearSyncOverlay();
                     // Stay on REGIONALCONFIG — user must explicitly navigate away
                 }
@@ -966,7 +968,7 @@ void handleTouch( int x, int y ) {
                 currentState = SETTINGS;
                 menuOffset = 0;
                 drawSettingsScreen();
-                delay( UI_DEBOUNCE_MS );
+
                 break;
             }
 
@@ -986,7 +988,7 @@ void handleTouch( int x, int y ) {
                     prefs.end();
                     log_i( "[OTA] Install mode changed to: %s", i == 0 ? "Auto" : "By user" );
                     drawFirmwareScreen();
-                    delay( UI_DEBOUNCE_MS );
+
                     break;
                 }
             }
@@ -1010,7 +1012,7 @@ void handleTouch( int x, int y ) {
                     delay( 1000 );
                     drawFirmwareScreen();
                 }
-                delay( UI_DEBOUNCE_MS );
+
                 break;
             }
             break;
@@ -1027,7 +1029,7 @@ void handleTouch( int x, int y ) {
                 prefs.end();
                 clearCanvas( getBgColor() );
                 drawGraphicsScreen();
-                delay( TOUCH_DEBOUNCE_MS );
+
                 break;
             }
             if ( x >= 80 && x <= 130 && y >= 65 && y <= 95 ) {
@@ -1039,7 +1041,7 @@ void handleTouch( int x, int y ) {
                 prefs.end();
                 clearCanvas( getBgColor() );
                 drawGraphicsScreen();
-                delay( TOUCH_DEBOUNCE_MS );
+
                 break;
             }
             if ( x >= 140 && x <= 190 && y >= 65 && y <= 95 ) {
@@ -1049,7 +1051,7 @@ void handleTouch( int x, int y ) {
                 prefs.end();
                 fillGradientVertical( 0, 0, 320, 240, blueDark, blueLight );
                 drawGraphicsScreen();
-                delay( TOUCH_DEBOUNCE_MS );
+
                 break;
             }
             if ( x >= 200 && x <= 250 && y >= 65 && y <= 95 ) {
@@ -1059,7 +1061,7 @@ void handleTouch( int x, int y ) {
                 prefs.end();
                 fillGradientVertical( 0, 0, 320, 240, yellowDark, yellowLight );
                 drawGraphicsScreen();
-                delay( TOUCH_DEBOUNCE_MS );
+
                 break;
             }
 
@@ -1088,7 +1090,7 @@ void handleTouch( int x, int y ) {
                 log_d( "[INVERT] Display SW inverted: %s", invertColors ? "TRUE" : "FALSE" );
 
                 drawGraphicsScreen();
-                delay( TOUCH_DEBOUNCE_MS );
+
                 break;
             }
 
@@ -1127,7 +1129,7 @@ void handleTouch( int x, int y ) {
                 prefs.putBool( "digiClock", isDigitalClock );
                 prefs.end();
                 redrawDigiAnaToggle();
-                delay( TOUCH_DEBOUNCE_MS );
+
                 break;
             }
 
@@ -1156,7 +1158,7 @@ void handleTouch( int x, int y ) {
                 panel.setRotation( displayFlipped ? 3 : 1 );
                 clearCanvas( getBgColor() );
                 drawGraphicsScreen();
-                delay( TOUCH_DEBOUNCE_MS );
+
                 break;
             }
 
@@ -1165,7 +1167,7 @@ void handleTouch( int x, int y ) {
                 currentState = SETTINGS;
                 menuOffset = 0;
                 drawSettingsScreen();
-                delay( UI_DEBOUNCE_MS );
+
                 break;
             }
 
@@ -1177,7 +1179,7 @@ void handleTouch( int x, int y ) {
                 prefs.putBool( "autoDimEnabled", autoDimEnabled );
                 prefs.end();
                 redrawAutoDimSection();
-                delay( UI_DEBOUNCE_MS );
+
                 break;
             }
             if ( x >= 10 && x <= 38 && y >= 195 && y <= 211 ) {
@@ -1187,7 +1189,7 @@ void handleTouch( int x, int y ) {
                 prefs.putBool( "autoDimEnabled", autoDimEnabled );
                 prefs.end();
                 redrawAutoDimSection();
-                delay( UI_DEBOUNCE_MS );
+
                 break;
             }
             // ... (zbytek AutoDim logiky ponech beze změny) ...
@@ -1209,7 +1211,7 @@ void handleTouch( int x, int y ) {
                     prefs.putInt( "autoDimStart", autoDimStart );
                     prefs.end();
                     redrawAutoDimStart();
-                    delay( UI_DEBOUNCE_MS );
+
                     break;
                 }
                 if ( x >= startMinusX && x <= startMinusX + btnW && y >= startY - 6 && y <= startY + 6 ) {
@@ -1218,7 +1220,7 @@ void handleTouch( int x, int y ) {
                     prefs.putInt( "autoDimStart", autoDimStart );
                     prefs.end();
                     redrawAutoDimStart();
-                    delay( UI_DEBOUNCE_MS );
+
                     break;
                 }
                 int endY = startY + lineHeight;
@@ -1230,7 +1232,7 @@ void handleTouch( int x, int y ) {
                     prefs.putInt( "autoDimEnd", autoDimEnd );
                     prefs.end();
                     redrawAutoDimEnd();
-                    delay( UI_DEBOUNCE_MS );
+
                     break;
                 }
                 if ( x >= endMinusX && x <= endMinusX + btnW && y >= endY - 6 && y <= endY + 6 ) {
@@ -1239,7 +1241,7 @@ void handleTouch( int x, int y ) {
                     prefs.putInt( "autoDimEnd", autoDimEnd );
                     prefs.end();
                     redrawAutoDimEnd();
-                    delay( UI_DEBOUNCE_MS );
+
                     break;
                 }
                 int levelY = endY + lineHeight;
@@ -1254,7 +1256,7 @@ void handleTouch( int x, int y ) {
                     prefs.putInt( "autoDimLevel", autoDimLevel );
                     prefs.end();
                     redrawAutoDimLevel();
-                    delay( UI_DEBOUNCE_MS );
+
                     break;
                 }
                 if ( x >= levelMinusX && x <= levelMinusX + btnW && y >= levelY - 6 && y <= levelY + 6 ) {
@@ -1265,7 +1267,7 @@ void handleTouch( int x, int y ) {
                     prefs.putInt( "autoDimLevel", autoDimLevel );
                     prefs.end();
                     redrawAutoDimLevel();
-                    delay( UI_DEBOUNCE_MS );
+
                     break;
                 }
             }
