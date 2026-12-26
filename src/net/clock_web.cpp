@@ -1,3 +1,4 @@
+#include "../data/notes.h"
 #include "clock_web.h"
 #include <WebServer.h>
 #include "gif_check.h"
@@ -69,13 +70,67 @@ bool check() {
     return false;
 }
 bool ready() {
-    return currentState==CLOCK || currentState==WEATHERCONFIG;
+    return currentState==CLOCK || currentState==DATE_CLOCK || currentState==SIMPLE_CLOCK || currentState==WEATHERCONFIG;
 }
 int indexArg(const char *name,int count) {
     String s=web.arg(name);
     if(!s.length() || s.length()>4) return -1;
     int i=s.toInt();
     return i>=0 && i<count && s==String(i)?i:-1;
+}
+void listNotes(){
+    if(!check())return;
+    JsonDocument doc;
+    auto rows=doc.to<JsonArray>();
+    for(int i=0;i<Notes::capacity;i++){
+        Notes::Item item{};
+        if(!Notes::read(i,item))return reply(500,"Cannot read notes.");
+        auto row=rows.add<JsonObject>();
+        row["version"]=String(item.version);
+        row["text"]=String(item.text);
+        row["done"]=bool(item.done);
+    }
+    String body;
+    serializeJson(doc,body);
+    web.sendHeader("Cache-Control","no-store");
+    web.send(200,"application/json; charset=utf-8",body);
+}
+void saveNote(){
+    if(!check())return;
+    int slot=indexArg("slot",Notes::capacity);
+    Notes::Item item{};
+    if(slot<0)return reply(400,"Invalid slot.");
+    if(!Notes::read(slot,item))return reply(500,"Cannot read note.");
+    if(web.arg("version")!=String(item.version))
+        return reply(409,"Notes changed. Refresh before saving.");
+    String op=web.arg("op");
+    if(op=="save"){
+        String text=web.arg("text"), bits=web.arg("bits");
+        text.trim();
+        if(!text.length() || text.length()>120 || bits.length()!=sizeof(item.pixels)*2)
+            return reply(400,"Check note length and preview.");
+        text.toCharArray(item.text,sizeof item.text);
+        String icons=web.arg("icons");
+        if(icons.length()>sizeof(item.icons)*2 || icons.length()%(sizeof(Notes::Icon)*2))
+            return reply(400,"Invalid emoji preview.");
+        item.count=icons.length()/(sizeof(Notes::Icon)*2);
+        for(int section=0;section<2;section++){
+          const String &encoded=section?icons:bits;
+          uint8_t *out=section?reinterpret_cast<uint8_t*>(item.icons):item.pixels;
+          for(size_t i=0;i<encoded.length();i++){
+            char c=encoded[i];
+            int n=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;
+            if(n<0)return reply(400,"Invalid preview.");
+            if(i%2)out[i/2]|=n;
+            else out[i/2]=n<<4;
+          }
+        }
+    }else if(item.version && op=="toggle")item.done=!item.done;
+    else if(item.version && op=="delete")item={};
+    else return reply(400,"Invalid operation.");
+    if(op!="delete")item.version=esp_random()|1u;
+    if(!Notes::write(slot,item))return reply(500,"Could not save note. Check free NVS space.");
+    reply(200,"Saved");
 }
 void state() {
     if(!check())return;
@@ -144,35 +199,53 @@ size_t received=0;
 int dest=-1;
 bool complete=false;
 const char *error=nullptr;
+// Send the file as a binary request body. The Arduino WebServer raw callback
+// delivers counted byte ranges without multipart delimiters or text conversion.
+size_t expected=0;
 void uploadChunk() {
-    auto &u=web.upload();
-    if(u.status==UPLOAD_FILE_START) {
+    if(web.header("Content-Type")!="application/octet-stream") return;
+    auto &u=web.raw();
+    if(u.status==RAW_START) {
         received=0;dest=-1;complete=false;error=nullptr;
         if(!authorized())return;
         if(!ready()){error="Return to the clock or Weather Settings first.";return;}
         if(!flash){error="Install the new partition table over USB.";return;}
-        if(u.name!="gif"){error="Choose a GIF.";return;}
+        expected=web.header("X-Gif-Length").toInt();
+        if(expected<14 || expected>limit){error="GIF size must be 14 to 32,752 bytes.";return;}
+        if(web.header("X-Gif-CRC").length()!=8){error="Missing checksum. Reload this page.";return;}
         dest=active==0?1:0;
         if(esp_partition_erase_range(part,dest*slot,slot)!=ESP_OK) error="Cannot prepare storage.";
-    } else if(u.status==UPLOAD_FILE_ABORTED) {
+    } else if(u.status==RAW_ABORTED) {
         dest=-1;complete=false;
     } else if(dest>=0 && !error && authorized()) {
-        if(u.status==UPLOAD_FILE_WRITE) {
-            if(u.currentSize>limit-received){error="GIF exceeds 32,752 bytes.";return;}
-            if(esp_partition_write(part,dest*slot+header+received,u.buf,u.currentSize)!=ESP_OK){error="Write failed.";return;}
+        if(u.status==RAW_WRITE) {
+            if(u.currentSize>expected-received){error="Received more bytes than expected.";return;}
+            if(esp_partition_write(part,dest*slot+header+received,u.buf,u.currentSize)!=ESP_OK){error="Flash write failed.";return;}
             received+=u.currentSize;
-        } else if(u.status==UPLOAD_FILE_END) complete=(received==u.totalSize);
+        } else if(u.status==RAW_END) complete=(received==expected && received==u.totalSize);
     }
 }
 void finishUpload() {
     if(!check())return;
+    if(web.header("Content-Type")!="application/octet-stream")
+        return reply(415,"Reload the clock page before uploading.");
     const int target=dest;dest=-1;
     if(error)return reply(400,error);
     if(!complete || target<0)return reply(400,"Incomplete upload.");
     complete=false;
     const uint8_t *bytes=flash+target*slot+header;
-    if(!valid(bytes,received))return reply(400,"Invalid GIF or larger than 320 x 240.");
-    Record r{tag,seq+1,uint32_t(received),esp_crc32_le(0,bytes,received)};
+    uint32_t crc=esp_crc32_le(0,bytes,received);
+    char hex[9];
+    snprintf(hex,sizeof(hex),"%08lx",static_cast<unsigned long>(crc));
+    if(!web.header("X-Gif-CRC").equalsIgnoreCase(hex))
+        return reply(422,"Transfer checksum mismatch. Retry the upload.");
+    if(memcmp(bytes,"GIF89a",6) && memcmp(bytes,"GIF87a",6))
+        return reply(400,"The file is not a GIF.");
+    int width=bytes[6]+256*bytes[7],height=bytes[8]+256*bytes[9];
+    if(width<1 || width>320 || height<1 || height>240)
+        return reply(400,String("GIF is ")+width+" x "+height+". Maximum is 320 x 240.");
+    if(!valid(bytes,received))return reply(400,"Malformed GIF frames or missing trailer. Re-export the file as GIF.");
+    Record r{tag,seq+1,uint32_t(received),crc};
     if(esp_partition_write(part,target*slot,&r,header)!=ESP_OK || !validClip(target,r))
         return reply(500,"Could not save GIF.");
     selectClip(target,r);
@@ -190,14 +263,16 @@ bool clockWebTakeClip(){bool result=clipChanged;clipChanged=false;return result;
 void clockWebPoll(){
     if(!started) {
         mountClips();
-        const char *keys[]={"X-Clock-Code"};
-        web.collectHeaders(keys,1);
+        const char *keys[]={"X-Clock-Code","Content-Type","X-Gif-Length","X-Gif-CRC"};
+        web.collectHeaders(keys,4);
         web.on("/",HTTP_GET,[]{
             web.sendHeader("Cache-Control","no-store");
             web.sendHeader("X-Frame-Options","DENY");
             web.send_P(200,"text/html; charset=utf-8",clockPage);
         });
         web.on("/state",HTTP_GET,state);
+        web.on("/notes",HTTP_GET,listNotes);
+        web.on("/notes",HTTP_POST,saveNote);
         web.on("/cities",HTTP_GET,listCities);
         web.on("/weather",HTTP_POST,saveWeather);
         web.on("/gif",HTTP_POST,finishUpload,uploadChunk);

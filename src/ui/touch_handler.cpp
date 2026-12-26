@@ -1,3 +1,4 @@
+#include "calendar_screen.h"
 #include "wifi_layout.h"
 #include <XPT2046_Touchscreen.h>
 
@@ -154,7 +155,18 @@ String syncRegion();
 // ---------------------------------------------------------------------------
 void handleTouch( int x, int y ) {
     switch ( currentState ) {
+        case MONTH_CALENDAR:
+            if(calendarBack(x,y)){
+                currentState=CLOCK;
+                lastSec=-1;
+            }
+            break;
         case CLOCK: {
+            if(x>=155 && y>=160 && y<200){
+                currentState=MONTH_CALENDAR;
+                openCalendar();
+                break;
+            }
             // WiFi + update icon bounding box — jump directly to FIRMWARE screen (only when update icon is visible)
             if ( updateAvailable && x >= 295 && x <= 325 && y >= 10 && y <= 30 ) {
                 currentState = FIRMWARE_SETTINGS;

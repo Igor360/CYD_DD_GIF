@@ -12,6 +12,7 @@ constexpr size_t builtinCount=Loops::count+sizeof(playlist)/sizeof(playlist[0]);
 GifAsset uploaded={nullptr,0};
 size_t currentClip=0;
 int loopFrame=0;
+int tileY=ClockGif::top;
 AnimatedGIF *decoder = nullptr;
 uint8_t *canvas = nullptr;
 int w, h, outW, outH, left, top;
@@ -19,7 +20,7 @@ uint8_t bg;
 constexpr int stride=320;
 void clearTile() {
     for(int y=0;y<ClockGif::height;y++)
-        memset(canvas+(ClockGif::top+y)*stride,bg,ClockGif::width);
+        memset(canvas+(tileY+y)*stride,bg,ClockGif::width);
 }
 // Map half-open source intervals to the same sample grid for every delta frame.
 int edge(int src,int size,int output) { return (src*output+size-1)/size; }
@@ -93,7 +94,8 @@ void nextGif() {
     currentClip=(currentClip+1) % (builtinCount+(uploaded.bytes?1:0));
 }
 
-bool startGif() {
+bool startGif(bool centered) {
+    tileY=centered?centeredTop:ClockGif::top;
     stopGif();
     if(currentClip<Loops::count) {
         canvas=static_cast<uint8_t*>(tft.getPointer());
@@ -111,7 +113,7 @@ bool startGif() {
     }
     w=decoder->getCanvasWidth();
     h=decoder->getCanvasHeight();
-    // Composite only inside the lower-left tile of the shared clock sprite.
+    // Composite only inside the active tile of the shared clock sprite.
     canvas=static_cast<uint8_t*>(tft.getPointer());
     if (!canvas || w<1 || w>320 || h<1 || h>240) { stopGif(); return false; }
     outW=w; outH=h;
@@ -127,7 +129,7 @@ bool startGif() {
     if(outW<1) outW=1;
     if(outH<1) outH=1;
     left=(ClockGif::width-outW)/2;
-    top=ClockGif::top+(ClockGif::height-outH)/2;
+    top=tileY+(ClockGif::height-outH)/2;
     bg=panel.color16to8(getBgColor());
     clearTile();
     deadline=millis();
@@ -140,7 +142,7 @@ bool tickGif(unsigned long now, bool &changed) {
     if (static_cast<int32_t>(now-deadline)<0) return true;
     if(currentClip<Loops::count) {
         if(!canvas) return false;
-        Loops::render(canvas+ClockGif::top*stride,stride,currentClip,loopFrame);
+        Loops::render(canvas+tileY*stride,stride,currentClip,loopFrame);
         loopFrame=(loopFrame+1)%32;
         deadline=now+80;
         changed=true;
@@ -165,8 +167,8 @@ bool tickGif(unsigned long now, bool &changed) {
 
 void presentGif() {
     panel.startWrite();
-    panel.setAddrWindow(0,ClockGif::top,ClockGif::width,ClockGif::height);
-    for(int y=ClockGif::top;y<240;++y)
+    panel.setAddrWindow(0,tileY,ClockGif::width,ClockGif::height);
+    for(int y=tileY;y<tileY+ClockGif::height;++y)
         stream332(canvas+y*stride,ClockGif::width);
     panel.endWrite();
 }

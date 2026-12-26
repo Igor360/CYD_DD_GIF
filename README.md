@@ -13,6 +13,41 @@ Download the file ending in `..."FULL.bin"` and flash that to your CYD at addres
 
 To build your own, the development environment is VSCode using the `pioarduino` extension.
 
+### Install from source with the PlatformIO CLI
+
+Connect the CYD using a USB data cable. Extract the project and open a terminal in the folder containing `platformio.ini`.
+
+If you don't already have PlatformIO, install it in a Python virtual environment. On macOS or Linux, run
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install platformio
+```
+
+On Windows, use PowerShell
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install platformio
+```
+
+Find the board's serial port, then build and flash the release firmware. Replace `/dev/cu.usbserial-1120` with the port shown for your board, such as `/dev/ttyUSB0` on Linux or `COM3` on Windows.
+
+```sh
+pio device list
+pio run -e release -t upload --upload-port /dev/cu.usbserial-1120
+```
+
+The first build downloads the toolchain and libraries. After upload, the board restarts automatically. To view startup logs, use the same port at 115200 baud.
+
+```sh
+pio device monitor --port /dev/cu.usbserial-1120 --baud 115200
+```
+
+Press `Ctrl+C` to close the monitor before uploading again.
+
 ## First Time Setup
 
 After installing, the device will detect it is a first-time run and show the WiFi setup screen. The device will scan available networks. Scroll and tap to select your network and then enter the password.
@@ -184,3 +219,37 @@ Initial public release.
 
 
 <!-- EOF -->
+
+## Monthly calendar
+
+Tap the date or week under the clock. Use the arrows to change months, Today to jump to the current local date, and Back to return to the clock. Weeks start on Monday. The clock returns automatically after three minutes of inactivity.
+
+### Year view and notes
+
+Tap Year under the month to see all twelve months. Each dot is one day, with Monday on the left. Use the arrows to change years and tap a month to open it. Today returns to the current month.
+
+Tap Notes to see the shared list. Open the clock's local web page and enter the code from Settings → Weather. Under To-dos & notes, type a note, optionally insert emoji, then select Add note. Edit, Done, Undo and Delete manage existing entries. Refresh reloads changes from another device and discards the current draft.
+
+Up to ten entries are stored in ESP32 NVS, up to 120 UTF-8 bytes each. The browser saves a 256 × 16 preview with up to four color emoji alongside each note. Long text is shortened only in the preview. Emoji and language support depend on the browser's fonts. Notes are visible to anyone looking at the clock. Use the HTTP interface on a trusted local network.
+
+### Clock, date and animation screen
+
+Tap the city area below the week on the dashboard, just left of the settings gear. This works even when no city is set. The separate screen keeps the configured analog or digital clock and hides weather, city and status icons. Tap the animation to cycle it. Tap the date to open the clock and date alone. Tap the time to return to the dashboard. It stays open until dismissed or restarted.
+
+### Check off tasks by touch
+
+From the dashboard tap the date, then Notes. Tap a row to toggle completion. Completed items show a check and strikethrough. Changes are saved immediately on the clock. In an already open browser use Refresh in the notes panel to see changes after finishing any unsaved edits.
+
+### Clock and date only
+
+Tap the city area and then the date in the animation screen. The centered display follows the analog or digital setting. Tap anywhere to return to the dashboard.
+
+### Emoji previews
+
+Reload the web page after flashing. Edit and save older notes once to generate color previews. The first four visible emoji use a 15-color palette and transparent background. Further emoji use the text layer. Appearance depends on the browser's installed fonts.
+
+### Scrolling and Ukrainian flags
+
+Swipe vertically on the list or tap Up and Down to move through entries. Six rows fit on the display. The bottom range shows the visible rows and total. Tap and release a row to toggle it. The web list scrolls independently.
+
+The small flag in the Notes header previews the panel color order. Tap it if the top stripe is red. Choose blue above yellow. This setting persists and only affects Ukrainian flag tiles. Existing two-band previews are recognized automatically. For older monochrome notes reload the web UI and save the note again with 🇺🇦 among the first four emoji.

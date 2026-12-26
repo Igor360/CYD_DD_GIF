@@ -1,0 +1,15 @@
+const assert=require('node:assert');
+const {createCanvas}=require('@napi-rs/canvas');
+const document={createElement:()=>createCanvas(1,1)};
+const page=require('fs').readFileSync('src/net/web_page.h','utf8');
+const preview=new Function('document',page.slice(page.indexOf('function previewBits'),page.indexOf('function edit(i)'))+';return previewBits')(document);
+const {bits,icons}=preview('🇺🇦 Привіт 😊');
+assert.equal(bits.length,1024);
+assert.match(bits,/[1-9a-f]/);
+assert.equal(icons.length,516);
+assert.equal(icons.slice(0,2),'00');
+assert.equal(icons.slice(34,130),'9'.repeat(96));
+assert.equal(icons.slice(130,226),'5'.repeat(96));
+assert.equal(preview('⭐🎁❤️😊🎂').icons.length,1032);
+assert.equal(preview('Hello').icons,'');
+console.log('Emoji encoding passed');

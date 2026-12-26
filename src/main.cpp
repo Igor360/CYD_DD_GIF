@@ -1,3 +1,5 @@
+#include "data/notes.h"
+#include "ui/calendar_screen.h"
 #include "net/clock_web.h"
 /*
 
@@ -72,7 +74,7 @@ bool invertColors = false;  // NEW VARIABLE: Invert colors for CYD boards with i
 bool displayFlipped = false; // true = rotation 3 (180° flipped), false = rotation 1 (normal)
 
 // ================= OTA UPDATE GLOBALS =================
-const char *FIRMWARE_VERSION = "3.0.0";  // CURRENT VERSION
+const char *FIRMWARE_VERSION = "3.0.1";  // CURRENT VERSION
 const char *VERSION_CHECK_URL = "";
 const char *FIRMWARE_URL = "";
 
@@ -411,7 +413,7 @@ void loop() {
         if ( currentState != WIFICONFIG && currentState != KEYBOARD && currentState != SSID_INPUT && currentState != CUSTOMCITYINPUT && currentState != CUSTOMCOUNTRYINPUT &&
                 currentState != SETTINGS && currentState != WEATHERCONFIG && currentState != REGIONALCONFIG && currentState != GRAPHICSCONFIG &&
                 currentState != FIRMWARE_SETTINGS && currentState != COUNTRYSELECT && currentState != CITYSELECT && currentState != LOCATIONCONFIRM &&
-                currentState != COUNTRYLOOKUPCONFIRM && currentState != CITYLOOKUPCONFIRM ) {
+                currentState != DATE_CLOCK && currentState != SIMPLE_CLOCK && currentState != MONTH_CALENDAR && currentState != COUNTRYLOOKUPCONFIRM && currentState != CITYLOOKUPCONFIRM ) {
             currentState = CLOCK;
         }
 
@@ -433,7 +435,32 @@ void loop() {
     bool gifChanged=false;
 
     // 2. TOUCH HANDLING
-    if ( !waitRelease && ts.touched() ) {
+    // A note tap commits on release. A drag never checks off a task.
+    static bool tracking=false,dragged=false;
+    static int startY=0,anchor=0;
+    if(tracking){
+        if(currentState!=MONTH_CALENDAR || !notesVisible() || Notes::changed){
+            tracking=false;
+            waitRelease=true;
+        }else if(ts.touched()){
+            TS_Point point=ts.getPoint();
+            int y=map(point.y,touchYMin,touchYMax,0,SCREEN_HEIGHT);
+            y=constrain(y,0,SCREEN_HEIGHT-1);
+            if(abs(startY-y)>13)dragged=true;
+            int steps=(anchor-y)/26;
+            if(steps){
+                scrollNotes(steps);
+                anchor-=steps*26;
+                repaint=true;
+            }
+            lastTouchTime=millis();
+        }else{
+            tracking=false;
+            if(!dragged)handleTouch(40,startY);
+            lastTouchTime=millis();
+            repaint=true;
+        }
+    }else if ( !waitRelease && ts.touched() ) {
         if ( millis() - lastTouchTime < TOUCH_DEBOUNCE_MS ) {
             return;
         }
@@ -451,7 +478,26 @@ void loop() {
         x = constrain(x, 0, SCREEN_WIDTH - 1);
         y = constrain(y, 0, SCREEN_HEIGHT - 1);
         repaint=true;
-        if(currentState==CLOCK && x<ClockGif::width) {
+        if(currentState==MONTH_CALENDAR && notesVisible() && y>=39 && y<195){
+            startY=anchor=y;
+            tracking=true;
+            dragged=false;
+        }else if(currentState==DATE_CLOCK || currentState==SIMPLE_CLOCK || (currentState==CLOCK && x>=155 && x<270 && y>=200)) {
+            waitRelease=true;
+            stopGif();
+            runningGif=false;
+            if(currentState==SIMPLE_CLOCK && x<ClockGif::width &&
+               y>=centeredTop && y<centeredTop+ClockGif::height){
+                nextGif();
+            }else{
+                if(currentState==CLOCK)currentState=SIMPLE_CLOCK;
+                else if(currentState==SIMPLE_CLOCK && x>=155 && y>=160)currentState=DATE_CLOCK;
+                else currentState=CLOCK;
+                lastSec=-1;
+                forceClockRedraw=true;
+                clearCanvas(getBgColor());
+            }
+        } else if(currentState==CLOCK && x<ClockGif::width) {
             waitRelease=true;
             if(y>=ClockGif::top && preferGif) {
                 nextGif();
@@ -462,15 +508,50 @@ void loop() {
                 drawWeatherSection();
             }
         } else {
+            const bool inCalendar=currentState==MONTH_CALENDAR;
             handleTouch(x,y);
+            if(inCalendar || currentState==MONTH_CALENDAR) waitRelease=true;
         }
     }
-    if(currentState!=CLOCK && runningGif) { stopGif(); runningGif=false; }
+    const bool dateOnly=currentState==DATE_CLOCK;
+    const bool simple=currentState==SIMPLE_CLOCK;
+    if(currentState!=CLOCK && !simple && runningGif) { stopGif(); runningGif=false; }
 
     // 3. INACTIVITY TIMEOUT — return to CLOCK after 3 min of no touch while in any settings/setup screen
-    if ( currentState != CLOCK && millis() - lastTouchTime > SETTINGS_INACTIVITY_TIMEOUT ) {
+    if ( !dateOnly && !simple && currentState != CLOCK && millis() - lastTouchTime > SETTINGS_INACTIVITY_TIMEOUT ) {
         currentState = CLOCK;
         lastSec      = -1;
+    }
+
+    if(currentState==MONTH_CALENDAR && refreshCalendar()) repaint=true;
+
+    if(dateOnly){
+        struct tm ti{};
+        if(getLocalTime(&ti,10) && ti.tm_sec!=lastSec){
+            drawDateClock(ti);
+            lastSec=ti.tm_sec;
+            repaint=true;
+        }
+    }else if(simple){
+        struct tm ti{};
+        if(getLocalTime(&ti,10) && ti.tm_sec!=lastSec){
+            if(lastSec<0 || ti.tm_mday!=lastDay){
+                tft.setFreeFont(nullptr);
+                tft.setTextSize(1);
+                tft.setTextDatum(MC_DATUM);
+                tft.setTextColor(getTextColor(),getBgColor());
+                tft.fillRect(155,160,165,80,getBgColor());
+                char label[32];
+                strftime(label,sizeof(label),"%A",&ti);
+                tft.drawString(label,clockX,180,4);
+                strftime(label,sizeof(label),"%d %b %Y",&ti);
+                tft.drawString(label,clockX,209,2);
+                lastDay=ti.tm_mday;
+            }
+            updateHands(ti.tm_hour,ti.tm_min,ti.tm_sec);
+            lastSec=ti.tm_sec;
+            repaint=true;
+        }
     }
 
     // 4. CLOCK AND WEATHER LOGIC
@@ -559,12 +640,13 @@ void loop() {
             }
         }
     }
-    if(currentState==CLOCK && lastSec>=0 && preferGif && !isUpdating) {
-        if(!runningGif) runningGif=startGif();
+    if((simple || (currentState==CLOCK && preferGif)) && lastSec>=0 && !isUpdating) {
+        if(!runningGif) runningGif=startGif(simple);
         if(!runningGif || !tickGif(millis(),gifChanged)) {
             stopGif();
-            runningGif=preferGif=false;
-            drawWeatherSection();
+            runningGif=false;
+            if(simple) nextGif();
+            else {preferGif=false;drawWeatherSection();}
             repaint=true;
             Serial.println("Clock GIF unavailable. Tap forecast to retry.");
         }

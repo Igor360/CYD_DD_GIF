@@ -26,10 +26,127 @@ struct Art {
  void stars(int f){
   for(int i=1;i<37;i++)star((i*73+i*i*13)%154,(i*i*7+13*i)%101,(i+f)%16==0?2:0,i%3?78:white);
  }
+ void snow(int f){
+  for(int i=0;i<44;i++){
+   int x=(i*67+19+i*i*3)%154+int(4*sin(i+f*.19634954));
+   int y=(i*i*13+i*29+f*(i%2?4:8))%128-5;
+   star(x,y,i%7==0?2:0,i%3?white:151);
+  }
+  for(int x=0;x<154;x++){
+   int y=96+int(4*sin(x*.061));
+   rect(x,y,1,118-y,151);
+   rect(x,104+int(3*cos(x*.07)),1,17,white);
+  }
+ }
+ void pine(int x,int y,int h){
+  for(int j=0;j<h;j++){
+   int a=j*2/5-(j%(h/3))/8;
+   rect(x-a,y+j,2*a+1,1,10);
+  }
+ }
+ void holiday(int scene,int f,float t){
+  if(scene<=3)snow(f);
+  if(scene==1){ // Twinkle tree
+   rect(73,83,9,21,132);
+   for(int k=2;k>=0;k--){
+    int base=15+k*18;
+    for(int j=0;j<32+k*4;j++){
+     int a=1+j*(19+k*9)/(32+k*4);
+     rect(77-a,base+j,2*a+1,1,j<29+k*4?17:12);
+    }
+    int span=14+7*k;
+    for(int x=-span;x<=span;x++)rect(77+x,base+24+k*4-6*x*x/(span*span),1,2,gold);
+    for(int j=-2;j<=2;j++){
+     int x=77+j*span/2,y=base+26+k*4-j*j*3/2;
+     dot(x,y,3,(j+k)%2?red:cyan);
+     if((j+2+3*k+f/4)%4==0)star(x,y,4,white);
+    }
+   }
+   for(int j=-8;j<=8;j++){int a=8-abs(j);rect(77-a,14+j,2*a+1,1,gold);}
+   star(77,14,8+int(2*sin(t*2)),white);
+   for(int k=0;k<3;k++){
+    int x=k==0?22:k==1?45:108,y=86+k%2*8;
+    C c=k==0?red:k==1?violet:blue;
+    rect(x,y,22,17,c);rect(x-2,y,26,4,c);rect(x+9,y,4,17,gold);
+    for(int s=-1;s<=1;s+=2){dot(x+11+s*4,y-3,4,gold);dot(x+11+s*4,y-3,2,night);}
+   }
+  } else if(scene==2){ // Waving snowman
+   pine(15,52,45);pine(137,60,39);
+   int a=116+int(10*sin(t*2));
+   line(88,76,a,44,132,3);line(a,44,a-2,34,132,2);line(a,44,a+8,38,132,2);
+   line(53,78,26,63,132,3);line(29,65,29,57,132,2);
+   dot(72,81,28,151);dot(69,79,26,white);
+   for(int j=0;j<3;j++)dot(71,73+j*11,3,night);
+   dot(72,43,21,151);dot(70,42,20,white);
+   rect(47,24,49,6,ink);rect(55,7,33,20,ink);rect(55,18,33,6,red);
+   for(int x=0;x<2;x++)dot(62+x*15,40,f==17?1:3,night);
+   for(int i=0;i<15;i++)rect(70+i,44+i/4,1,7-i/2,orange);
+   for(int j=-2;j<=2;j++)dot(69+j*4,55-j*j,1,ink);
+   rect(51,59,42,8,red);
+   for(int j=0;j<30;j++)rect(83+j,61+int(3*sin(t*2+j*.21)),1,8,j%10<3?gold:red);
+  } else if(scene==3){ // Santa
+   int y=57+int(3*cos(t));
+   rect(42,y+32,70,20,red);
+   dot(77,y+11,35,white);dot(77,y,29,249);
+   for(int j=0;j<31;j++)rect(49+j,y-18-j,57-j/2,1,red);
+   for(int j=0;j<19;j++)rect(95+j,y-46+j,14,15,red);
+   dot(122,y-23+int(3*sin(t*2)),9,white);
+   for(int j=0;j<7;j++)dot(47+j*10,y-19,7,white);
+   for(int s=-1;s<=1;s+=2){
+    int x=77+s*13;
+    rect(x-6,y-10,12,4,white);
+    if(s==1&&f>9&&f<15)rect(x-4,y,10,2,ink);else dot(x,y,4,ink);
+    dot(77+s*20,y+9,5,237);
+    dot(77+s*23,y+24,12,white);
+   }
+   dot(77,y+22,8,red);
+   for(int s=-1;s<=1;s+=2){dot(77+s*9,y+13,10,white);dot(77+s*17,y+16,6,white);}
+   dot(77,y+8,7,red);dot(75,y+6,2,white);
+   star(24,51,5+int(2*sin(t)),gold);star(135,74,5,gold);
+  } else if(scene==4){ // Midnight
+   stars(f);dot(77,59,48,132);dot(77,59,46,gold);dot(77,59,43,navy);
+   for(int j=0;j<12;j++){
+    float a=j*.52359878f;
+    dot(77+int(37*sin(a)),59-int(37*cos(a)),j%3?2:3,white);
+   }
+   float a=-1.57f+1.57f*(f<24?f/24.f:1.f);
+   line(76,58,76,37,gold,4);
+   line(76,58,76+int(31*sin(a)),58-int(31*cos(a)),cyan,3);
+   dot(77,59,5,white);dot(77,59,3,red);
+   if(f>=24)for(int j=0;j<20;j++){
+    float b=j*.31415927f;
+    int r=46+(f-24)*(j%3+2);
+    star(77+int(r*sin(b)),59+int(r*cos(b)),2,j%2?pink:gold);
+   }
+  } else { // Fireworks above the skyline
+   stars(f);
+   for(int i=0;i<3;i++){
+    int k=(f+i*11)%32,x=32+i*44,y=i==1?27:49;
+    C c=i==0?pink:i==1?gold:cyan;
+    if(k<9){int h=95-(95-y)*k/9;rect(x,h,2,11,c);star(x,h,2,white);continue;}
+    float u=(k-9)/23.f;
+    for(int j=0;j<22;j++){
+     float a=j*6.2831853f/22;
+     float r=(j%2?26:39)*u*(2-u);
+     int dx=int(r*cos(a)),dy=int(r*sin(a)),g=int(24*u*u);
+     if(k>26 && (j+k)%3)continue;
+     line(x+dx*4/5,y+dy*4/5+g,x+dx,y+dy+g,c);
+     star(x+dx,y+dy+g,k<16?1:0,white);
+    }
+   }
+   for(int i=0;i<16;i++){
+    int h=12+(i*17)%19;
+    rect(i*10,118-h,10,h,ink);
+    for(int y=122-h;y<115;y+=6)rect(i*10+3,y,3,2,(i+y)%4?78:gold);
+   }
+  }
+ }
  void paint(int scene,int f){
   const float t=f*6.2831853f/32;
   int bob=roundf(4*sinf(t));
   rect(0,0,154,118,night);
+  if(scene>=1 && scene<=5){holiday(scene,f,t);return;}
+  if(scene>5)scene-=5;
   switch(scene){
   case 0:{ // Digital rain, 4 x 6 glyphs
    rect(0,0,154,118,ink);

@@ -1,4 +1,5 @@
 #include "clock_face.h"
+#include <math.h>
 #include "theme.h"
 #include "icons.h"
 
@@ -460,4 +461,43 @@ void drawWeatherSection() {
 
         log_d( "[MOON] Phase: %d | Date: %d-%d-%d", phase, ti.tm_year + 1900, ti.tm_mon + 1, ti.tm_mday );
     }
+}
+
+void drawDateClock(const struct tm &ti) {
+    const uint16_t bg=getBgColor(), fg=themeMode==THEME_YELLOW?TFT_BLACK:getTextColor();
+    clearCanvas(bg);
+    tft.setFreeFont(nullptr);
+    tft.setTextSize(1);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(fg,bg);
+    char label[40];
+    if(isDigitalClock){
+        strftime(label,sizeof(label),is12hFormat?"%I:%M":"%H:%M",&ti);
+        if(tft.textWidth(label,7)<=155)tft.setTextSize(2);
+        tft.drawString(label,160,76,7);
+        tft.setTextSize(1);
+        if(showDigitalSeconds || is12hFormat){
+            const char *format=showDigitalSeconds?(is12hFormat?"%S  %p":"%S"):"%p";
+            strftime(label,sizeof(label),format,&ti);
+            tft.drawString(label,160,145,4);
+        }
+    }else{
+        auto stroke=[](float step,int from,int to,int width,uint16_t color){
+            float a=step*0.104719755f;
+            float dx=sinf(a),dy=-cosf(a);
+            for(int i=-width;i<=width;i++){
+                tft.drawLine(160+dx*from-dy*i,88+dy*from+dx*i,
+                             160+dx*to-dy*i,88+dy*to+dx*i,color);
+            }
+        };
+        for(int j=0;j<60;j++)stroke(j,j%5?78:71,81,j%5?0:1,fg);
+        stroke((ti.tm_hour%12)*5+ti.tm_min/12.f,0,43,2,fg);
+        stroke(ti.tm_min+ti.tm_sec/60.f,0,65,1,fg);
+        stroke(ti.tm_sec,-10,68,0,getSecHandColor());
+        tft.fillCircle(160,88,4,fg);
+    }
+    strftime(label,sizeof(label),"%A",&ti);
+    tft.drawString(label,160,191,4);
+    strftime(label,sizeof(label),"%d %B %Y",&ti);
+    tft.drawString(label,160,220,2);
 }

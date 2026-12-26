@@ -2,7 +2,8 @@
 namespace ClockGif {
 constexpr int width=154, top=122, height=118;
 }
-bool startGif();
+constexpr int centeredTop=(240-ClockGif::height)/2;
+bool startGif(bool centered=false);
 bool tickGif(unsigned long now, bool &changed);
 void stopGif();
 void presentGif();
