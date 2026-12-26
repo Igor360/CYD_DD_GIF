@@ -1,3 +1,5 @@
+#include "note_font.h"
+#include "note_layout.h"
 #include "../data/notes.h"
 #include "calendar_screen.h"
 #include "calendar_math.h"
@@ -11,9 +13,14 @@ Month view{2000,1}, today{2000,1};
 int todayDay=0;
 unsigned long checked=0;
 bool followToday=true;
-enum Mode { Monthly, Annual, List };
+enum Mode { Monthly, Annual, List, Reader };
 Mode mode=Monthly;
 struct VisibleNote { int slot; uint32_t version; };
+            // Palette shared with previewBits(). Index zero is transparent.
+            static const uint16_t colors[]={0,0x1906,0xffff,0xf986,0xfc84,0xfee4,
+                0x3e2c,0x044d,0x36df,0x231d,0x9a1b,0xfb14,0x8225,0xfe32,0x94d5,0x52ce};
+VisibleNote openRow{};
+int page=0,pages=1;
 VisibleNote visible[Notes::capacity];
 constexpr int pageRows=6;
 int rowCount=0,offset=0,total=0;
@@ -58,6 +65,42 @@ void drawCalendar(){
     char title[32];
     snprintf(title,sizeof(title),"%s %d",months[view.month-1],view.year);
     if(mode==Annual)snprintf(title,sizeof(title),"%d",view.year);
+    if(mode==Reader){
+        Notes::changed=false;
+        Notes::Item item{};
+        if(!Notes::read(openRow.slot,item)||item.version!=openRow.version){
+            mode=List;noteError="List changed. Reopen note.";drawCalendar();return;
+        }
+        static NoteLayout::Cell cells[120];
+        int count=NoteLayout::layout(item.text,cells);
+        pages=count?1+cells[count-1].y/7:1;
+        tft.drawString(item.done?"Completed":"To-do",160,16,2);
+        tft.drawFastHLine(8,31,304,muted);
+        for(int i=0;i<count;i++){
+            auto &c=cells[i];
+            if(c.y/7!=page)continue;
+            int x=10+c.x,y=37+23*(c.y%7);
+            if(c.cp==0x110000)drawFlag(x,y+5,16,6,Notes::swapFlag());
+            else if(c.icon>=0 && c.icon<item.count){
+                const auto &icon=item.icons[c.icon];
+                for(int j=0;j<256;j++){
+                    int index=(icon.packed[j/2]>>(j%2?0:4))&15;
+                    if(index)tft.drawPixel(x+j%16,y+3+j/16,colors[index]);
+                }
+            }else{
+                auto rows=noteFont[NoteLayout::glyph(c.cp)];
+                for(int r=0;r<22;r++)for(int b=0;b<12;b++)
+                    if(rows[r]&(1<<b))tft.drawPixel(x+b,y+r,fg);
+            }
+            if(item.done)tft.drawFastHLine(x,y+11,c.icon>=0?18:12,fg);
+        }
+        tft.drawRoundRect(6,204,100,32,7,accent);
+        tft.drawString("Back",56,220,2);
+        if(pages>1)tft.drawString(page?"Previous":"Next",160,220,2);
+        tft.drawRoundRect(214,204,100,32,7,accent);
+        tft.drawString(item.done?"Undo":"Done",264,220,2);
+        return;
+    }
     if(mode==List) {
         Notes::changed=false;
         total=rowCount=0;
@@ -66,7 +109,7 @@ void drawCalendar(){
         if(noteError)tft.drawString(noteError,160,19,2);
         else {
             tft.drawString("To-dos & notes",160,19,4);
-            // drawFlag(277,9,32,10,swap);
+            drawFlag(277,9,32,10,swap);
         }
         Notes::Item item{};
         for(int i=0;i<Notes::capacity;i++){
@@ -90,9 +133,6 @@ void drawCalendar(){
                 tft.drawPixel(36+col,y+bitIndex/256,item.done?muted:fg);
                 if(col>=inkWidth)inkWidth=col+1;
             }
-            // Palette shared with previewBits(). Index zero is transparent.
-            static const uint16_t colors[]={0,0x1906,0xffff,0xf986,0xfc84,0xfee4,
-                0x3e2c,0x044d,0x36df,0x231d,0x9a1b,0xfb14,0x8225,0xfe32,0x94d5,0x52ce};
             for(int k=0;k<item.count;k++){
                 const auto &icon=item.icons[k];
                 if(icon.x>240)continue;
@@ -191,7 +231,7 @@ void openCalendar(){
     drawCalendar();
 }
 bool refreshCalendar(){
-    if(mode==List && Notes::changed){drawCalendar();return true;}
+    if((mode==List || mode==Reader) && Notes::changed){drawCalendar();return true;}
     if(millis()-checked<1000 || !readDate())return false;
     drawCalendar();
     return true;
@@ -205,6 +245,21 @@ void scrollNotes(int steps){
     drawCalendar();
 }
 bool calendarBack(int x,int y){
+    if(mode==Reader){
+        if(y<200)return false;
+        if(x<107)mode=List;
+        else if(x<213){if(pages>1)page=page?0:1;}
+        else{
+            Notes::Item item{};
+            if(Notes::read(openRow.slot,item)&&item.version==openRow.version){
+                item.done=!item.done;
+                if(++item.version==0)item.version=1;
+                if(Notes::write(openRow.slot,item))openRow.version=item.version;
+                else {mode=List;noteError="Save failed";}
+            }else {mode=List;noteError="List changed";}
+        }
+        drawCalendar();return false;
+    }
     if(mode==List){
         noteError=nullptr;
         if(y>=200){
@@ -217,6 +272,7 @@ bool calendarBack(int x,int y){
         }
         else if(y>=39 && y<39+26*rowCount){
             const VisibleNote row=visible[offset+(y-39)/26];
+            if(x>=36){openRow=row;mode=Reader;page=0;drawCalendar();return false;}
             Notes::Item item{};
             if(!Notes::read(row.slot,item))noteError="Cannot read note";
             else if(item.version!=row.version)noteError="List changed. Tap again.";

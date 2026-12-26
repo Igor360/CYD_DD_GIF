@@ -1,4 +1,5 @@
 #include "weather_api.h"
+#include "week_data.h"
 
 #include <WiFi.h>
 #include <HTTPClient.h>
@@ -13,6 +14,7 @@
 // ---------------------------------------------------------------------------
 // Externs – all defined in main.cpp
 // ---------------------------------------------------------------------------
+WeatherWeek weekly{};
 extern float       lat;
 extern float       lon;
 extern String      weatherCity;
@@ -203,7 +205,7 @@ void fetchWeatherData() {
     }
 
     String weatherUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + String( lat, 4 ) + "&longitude=" + String( lon, 4 ) +
-                        "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto";
+                        "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&forecast_days=7&hourly=temperature_2m,precipitation_probability,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m,is_day&timezone=auto";
 
     http.setTimeout( HTTP_TIMEOUT_STANDARD );
     http.begin( weatherUrl );
@@ -212,9 +214,26 @@ void fetchWeatherData() {
     if ( httpCode == 200 ) {
         String payload = http.getString();
         JsonDocument doc;
+        http.end(); // Free the TLS connection before allocating hourly JSON arrays.
         DeserializationError error = deserializeJson( doc, payload );
+        if(error==DeserializationError::NoMemory){
+            // Keep current conditions and the compact dashboard on low-memory boards.
+            doc.clear();
+            JsonDocument filter;
+            filter["current"]=true;
+            filter["daily"]=true;
+            for(const char *key:{"time","temperature_2m","precipitation_probability","weather_code","is_day"})
+                filter["hourly"][key]=true;
+            error=deserializeJson(doc,payload,DeserializationOption::Filter(filter));
+            if(error==DeserializationError::NoMemory){
+                doc.clear();
+                filter.remove("hourly");
+                error=deserializeJson(doc,payload,DeserializationOption::Filter(filter));
+            }
+        }
 
         if ( !error ) {
+            weekly.load(doc.as<JsonVariantConst>());
             currentTemp = doc[ "current" ][ "temperature_2m" ];
             currentHumidity = doc[ "current" ][ "relative_humidity_2m" ];
             weatherCode = doc[ "current" ][ "weather_code" ];

@@ -238,7 +238,7 @@ Tap the city area below the week on the dashboard, just left of the settings gea
 
 ### Check off tasks by touch
 
-From the dashboard tap the date, then Notes. Tap a row to toggle completion. Completed items show a check and strikethrough. Changes are saved immediately on the clock. In an already open browser use Refresh in the notes panel to see changes after finishing any unsaved edits.
+From the dashboard tap the date, then Notes. Tap the checkbox to toggle completion. Tap the text to open the full note. Completed items show a check and strikethrough. Changes are saved immediately on the clock. In an already open browser use Refresh in the notes panel to see changes after finishing any unsaved edits.
 
 ### Clock and date only
 
@@ -250,6 +250,22 @@ Reload the web page after flashing. Edit and save older notes once to generate c
 
 ### Scrolling and Ukrainian flags
 
-Swipe vertically on the list or tap Up and Down to move through entries. Six rows fit on the display. The bottom range shows the visible rows and total. Tap and release a row to toggle it. The web list scrolls independently.
+Swipe vertically on the list or tap Up and Down to move through entries. Six rows fit on the display. The bottom range shows the visible rows and total. Tap the checkbox to toggle the task. The web list scrolls independently.
 
 The small flag in the Notes header previews the panel color order. Tap it if the top stripe is red. Choose blue above yellow. This setting persists and only affects Ukrainian flag tiles. Existing two-band previews are recognized automatically. For older monochrome notes reload the web UI and save the note again with 🇺🇦 among the first four emoji.
+
+### Full-screen notes
+
+Open Calendar → Notes and tap the text. The reader wraps words, splits long unbroken strings and supports English and Ukrainian. Use Next or Previous when shown. Done or Undo changes completion and Back returns to the same scroll position. The existing limit of 120 UTF-8 bytes still applies. Characters outside the embedded font or the stored emoji previews may appear as question marks.
+
+### Seven-day weather
+
+Tap the current temperature or weather icon in the upper left of the dashboard. Tap the lower weather statistics to switch between the compact forecast and animation. The week shows daily low and high temperatures and the highest hourly precipitation chance. Tap any day for a temperature line and blue precipitation probability bars. Tap the graph to inspect an hour in the forecast location's local time. Previous and Next change the day. Week returns to the list and Back returns to the clock.
+
+The data comes from [Open-Meteo](https://open-meteo.com/) during the normal weather refresh. Missing values appear as gaps or dashes. The clock keeps the current weather and daily summary if it cannot allocate enough memory to parse the hourly data.
+
+### Illustrated hourly conditions
+
+Tap the current temperature, choose a day and tap the graph to select an hour. The icon next to the time shows the expected conditions at that hour. Tap Details to see the larger illustration, condition description, temperature, feels-like temperature, precipitation chance, humidity, wind speed and local sunrise and sunset. Use the hour controls to move across midnight or Graph to return. Temperatures and wind speeds follow your weather settings.
+
+The weekly precipitation column shows the highest hourly probability for each day. Missing values display as dashes. If memory is low, the clock retries with a smaller forecast before falling back to the dashboard.

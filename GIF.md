@@ -1,6 +1,6 @@
 # Dashboard animations
 
-Tap the lower-left animation to cycle through Matrix, Twinkle Tree, Waving Snowman, Santa, Midnight, Fireworks, Rocket, Neon Highway, Campfire, Ghost, Coffee, UFO, Reef, Vinyl, Cube, Fireflies, Robot, Sleeping Cat, Typing Keyboard, Meteors, Jellyfish, Sunset, Pulse and Orbit. Tap current conditions above it to show or hide the forecast. Tapping the forecast also resumes the animation. Rebooting resets the choice to Matrix.
+Tap the lower-left animation to cycle through Matrix, Twinkle Tree, Waving Snowman, Santa, Midnight, Fireworks, Rocket, Neon Highway, Campfire, Ghost, Coffee, UFO, Reef, Vinyl, Cube, Fireflies, Robot, Sleeping Cat, Typing Keyboard, Meteors, Jellyfish, Sunset, Pulse and Orbit. Tap the weather icon or temperature for the week, or tap the lower weather statistics to show or hide the compact forecast. Tapping the forecast also resumes the animation. Rebooting resets the choice to Matrix.
 
 The first 16 scenes are rendered directly by src/ui/loops.cpp. Standalone GIF copies in examples/loops are for external use and are not compiled into the firmware.
 

@@ -1,3 +1,4 @@
+#include "ui/week_screen.h"
 #include "data/notes.h"
 #include "ui/calendar_screen.h"
 #include "net/clock_web.h"
@@ -74,7 +75,7 @@ bool invertColors = false;  // NEW VARIABLE: Invert colors for CYD boards with i
 bool displayFlipped = false; // true = rotation 3 (180° flipped), false = rotation 1 (normal)
 
 // ================= OTA UPDATE GLOBALS =================
-const char *FIRMWARE_VERSION = "3.0.1";  // CURRENT VERSION
+const char *FIRMWARE_VERSION = "3.0.2";  // CURRENT VERSION
 const char *VERSION_CHECK_URL = "";
 const char *FIRMWARE_URL = "";
 
@@ -413,7 +414,7 @@ void loop() {
         if ( currentState != WIFICONFIG && currentState != KEYBOARD && currentState != SSID_INPUT && currentState != CUSTOMCITYINPUT && currentState != CUSTOMCOUNTRYINPUT &&
                 currentState != SETTINGS && currentState != WEATHERCONFIG && currentState != REGIONALCONFIG && currentState != GRAPHICSCONFIG &&
                 currentState != FIRMWARE_SETTINGS && currentState != COUNTRYSELECT && currentState != CITYSELECT && currentState != LOCATIONCONFIRM &&
-                currentState != DATE_CLOCK && currentState != SIMPLE_CLOCK && currentState != MONTH_CALENDAR && currentState != COUNTRYLOOKUPCONFIRM && currentState != CITYLOOKUPCONFIRM ) {
+                currentState != WEEK_WEATHER && currentState != DATE_CLOCK && currentState != SIMPLE_CLOCK && currentState != MONTH_CALENDAR && currentState != COUNTRYLOOKUPCONFIRM && currentState != CITYLOOKUPCONFIRM ) {
             currentState = CLOCK;
         }
 
@@ -437,7 +438,7 @@ void loop() {
     // 2. TOUCH HANDLING
     // A note tap commits on release. A drag never checks off a task.
     static bool tracking=false,dragged=false;
-    static int startY=0,anchor=0;
+    static int startX=0,startY=0,anchor=0;
     if(tracking){
         if(currentState!=MONTH_CALENDAR || !notesVisible() || Notes::changed){
             tracking=false;
@@ -456,7 +457,7 @@ void loop() {
             lastTouchTime=millis();
         }else{
             tracking=false;
-            if(!dragged)handleTouch(40,startY);
+            if(!dragged)handleTouch(startX,startY);
             lastTouchTime=millis();
             repaint=true;
         }
@@ -478,8 +479,16 @@ void loop() {
         x = constrain(x, 0, SCREEN_WIDTH - 1);
         y = constrain(y, 0, SCREEN_HEIGHT - 1);
         repaint=true;
-        if(currentState==MONTH_CALENDAR && notesVisible() && y>=39 && y<195){
-            startY=anchor=y;
+        if(currentState==WEEK_WEATHER){
+            waitRelease=true;
+            if(touchWeek(x,y)){currentState=CLOCK;lastSec=-1;}
+        }else if(currentState==CLOCK && x<ClockGif::width && y<66){
+            waitRelease=true;
+            if(runningGif){stopGif();runningGif=false;}
+            currentState=WEEK_WEATHER;
+            openWeek();
+        }else if(currentState==MONTH_CALENDAR && notesVisible() && y>=39 && y<195){
+            startX=x;startY=anchor=y;
             tracking=true;
             dragged=false;
         }else if(currentState==DATE_CLOCK || currentState==SIMPLE_CLOCK || (currentState==CLOCK && x>=155 && x<270 && y>=200)) {

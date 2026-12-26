@@ -26,7 +26,7 @@ static const char clockPage[] PROGMEM=R"CLOCK(<!doctype html>
 <small>Smaller GIFs are welcome. Maximum 320 × 240 pixels. Uploads replace the previous custom GIF. All 24 built-ins stay available.</small>
 <button disabled>Upload to clock</button><output></output></form>
 <form id="notes"><h2>To-dos &amp; notes</h2>
-<p>Ten slots on your clock. Long notes are shortened on the display.</p>
+<p>Ten slots on your clock. Tap a note on the clock to read its full text.</p>
 <div id="rows"></div>
 <label>Note<input id="draft" maxlength="120" placeholder="🛒 Buy groceries" required></label>
 <div id="emoji" class="actions"></div>
