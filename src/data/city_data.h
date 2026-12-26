@@ -1,4 +1,5 @@
 #pragma once
+#include <Arduino.h>
 
 // ================= CITY / COUNTRY DATA =================
 // Static lookup tables for the regional settings screen.
@@ -171,6 +172,14 @@ struct CountryEntry {
     int             cityCount;
 };
 
+struct UaRegion { const char *name; int first, count; };
+constexpr int UA_CITY_COUNT = 465;
+constexpr int UA_REGION_COUNT = 27;
+extern const CityEntry ukraineCities[UA_CITY_COUNT];
+extern const UaRegion uaRegions[UA_REGION_COUNT];
+extern int uaRegion;
+bool uaCoordinates(const String &name, float &lat, float &lon);
+
 const CountryEntry countries[] = {
     {"AT", "Austria",        austriaCities,        10},
     {"AU", "Australia",      australiaCities,      10},
@@ -182,25 +191,34 @@ const CountryEntry countries[] = {
     {"JP", "Japan",          japanCities,          10},
     {"PL", "Poland",         polonyCities,         10},
     {"SK", "Slovakia",       slovakCities,         10},
+    {"UA", "Ukraine",        ukraineCities,       UA_CITY_COUNT},
     {"US", "United States",  unitedStatesCities,   15},
 };
 
-const int COUNTRIES_COUNT = 11;
+const int COUNTRIES_COUNT = sizeof(countries)/sizeof(countries[0]);
 
 
 // ─── Inline lookup helpers ─────────────────────────────────────────────────────
 
-inline void getCountryCities( String countryName, String cities[], int &count ) {
-    count = 0;
-    for ( int i = 0; i < COUNTRIES_COUNT; i++ ) {
-        if ( String( countries[ i ].name ) == countryName ) {
-            count = countries[ i ].cityCount;
-            for ( int j = 0; j < count; j++ ) {
-                cities[ j ] = countries[ i ].cities[ j ].name;
-            }
-            return;
-        }
+struct CityPage {
+    const CityEntry *entries;
+    int count;
+    bool regions;
+    const char *label(int index) const {
+        return regions ? uaRegions[index].name : entries[index].name;
     }
+};
+
+inline CityPage cityPage(const String &country) {
+    if (country == "Ukraine") {
+        if (uaRegion < 0 || uaRegion >= UA_REGION_COUNT)
+            return {nullptr, UA_REGION_COUNT, true};
+        const auto &r = uaRegions[uaRegion];
+        return {ukraineCities + r.first, r.count, false};
+    }
+    for (const auto &c : countries)
+        if (country == c.name) return {c.cities,c.cityCount,false};
+    return {nullptr,0,false};
 }
 
 inline bool getTimezoneForCity( String countryName, String city,

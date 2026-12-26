@@ -16,7 +16,7 @@
 // ---------------------------------------------------------------------------
 // Externs – defined in main.cpp
 // ---------------------------------------------------------------------------
-extern TFT_eSPI tft;
+#include "../ui/display_output.h"
 
 // Clock layout
 extern const int clockX;
@@ -64,28 +64,8 @@ extern const unsigned char icon_sunset[];
 static constexpr float DEGTORAD_CF = ( float )( PI / 180.0 );
 
 // ---------------------------------------------------------------------------
-// Clock-face sprite  — 140×140 px, rendered off-screen then pushed atomically
-// so no intermediate state (tick erase → ticks redraw → hand redraw) is visible.
+// The clock shares the landscape renderer’s off-screen canvas.
 // ---------------------------------------------------------------------------
-static TFT_eSprite clockSprite( &tft );
-static bool        spriteCreated = false;
-static int         spriteX = 0, spriteY = 0;  // top-left of sprite on screen
-static int         sCX = 0,     sCY = 0;       // clock centre in sprite coords
-
-static void createClockSprite() {
-    if ( spriteCreated ) {
-        return;
-    }
-    int sz  = ( radius + 3 ) * 2;          // e.g. 140 for radius=67
-    spriteX = clockX - ( radius + 3 );     // 160
-    spriteY = clockY - ( radius + 3 );     // 15
-    sCX     = radius + 3;                  // 70  (centre inside sprite)
-    sCY     = radius + 3;                  // 70
-    clockSprite.setColorDepth( 16 );
-    clockSprite.createSprite( sz, sz );
-    spriteCreated = true;
-}
-
 void drawClockStatic() {
     if ( isDigitalClock ) {
         return;    // Nothing to draw in digital mode
@@ -119,9 +99,8 @@ void drawClockStatic() {
 }
 
 void drawClockFace() {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     if ( !isDigitalClock ) {
-        createClockSprite();   // allocate sprite (no-op if already done)
         tft.drawCircle( clockX, clockY, radius + 2, getTextColor() );
         drawClockStatic();
     }
@@ -161,36 +140,14 @@ void drawDateAndWeek( const struct tm *ti ) {
         else {
             tft.setTextColor( TFT_SKYBLUE, getBgColor() );
         }
-        tft.drawString( cityName, clockX, 211, 2 );
+        String label=cityName;
+        int font=tft.textWidth(label,2)>120 ? 1 : 2;
+        if(tft.textWidth(label,font)>120) label=label.substring(0,17)+"...";
+        tft.drawString(label,clockX,211,font);
     }
 
-    // Holiday line takes priority; nameday shown only for Czech Republic when no holiday
-    if ( holidayValid && todayHoliday.length() > 0 ) {
-        uint16_t holidayColor;
-        if ( themeMode == THEME_YELLOW ) {
-            holidayColor = 0x0220;                                  // dark green on yellow bg
-        }
-        else {
-            holidayColor = isWhiteTheme ? TFT_DARKGREEN : TFT_RED;  // red on dark themes
-        }
-        tft.setTextColor( holidayColor, getBgColor() );
-        tft.drawString( todayHoliday, clockX, 227, 1 );
-    }
-    else if ( namedayValid && todayNameday != "--" && selectedCountry == "Czech Republic" ) {
-        uint16_t namedayColor;
-        if ( themeMode == THEME_YELLOW ) {
-            namedayColor = 0x0220;
-        }
-        else {
-            namedayColor = isWhiteTheme ? TFT_DARKGREEN : TFT_ORANGE;
-        }
-        tft.setTextColor( namedayColor, getBgColor() );
-        tft.drawString( "Nameday: " + todayNameday, clockX, 227, 1 );
-    }
-    else {
-        // Clear the line if neither applies (e.g. country changed)
-        tft.fillRect( 155, 220, 165, 17, getBgColor() );
-    }
+    // The date panel is cleared above. Leave the area below the city blank.
+
 }
 
 void drawDigitalClock( int h, int m, int s ) {
@@ -299,17 +256,16 @@ void updateHands( int h, int m, int s ) {
         return;
     }
 
-    createClockSprite();   // no-op after first call; safe even if drawClockFace() skipped
 
     uint16_t bgColor       = getBgColor();
     uint16_t mainHandColor = getTextColor();
     uint16_t secColor      = getSecHandColor();
 
     // ── Render full clock face into sprite then push in one write (no flicker) ──
-    clockSprite.fillSprite( bgColor );
+    tft.fillRect(clockX-radius-3, clockY-radius-3, 2*(radius+3), 2*(radius+3), bgColor);
 
     // Outer border circle
-    clockSprite.drawCircle( sCX, sCY, radius + 2, mainHandColor );
+    tft.drawCircle( clockX, clockY, radius + 2, mainHandColor );
 
     // Tick marks
     for ( int i = 0; i < 60; i++ ) {
@@ -318,45 +274,44 @@ void updateHands( int h, int m, int s ) {
         uint16_t tkcol = ( i % 5 == 0 )
                          ? mainHandColor
                          : ( ( themeMode == THEME_YELLOW ) ? ( uint16_t )0x0010 : ( uint16_t )TFT_DARKGREY );
-        clockSprite.drawLine(
-            sCX + ( int )( cos( ang ) * radius ), sCY + ( int )( sin( ang ) * radius ),
-            sCX + ( int )( cos( ang ) * r1     ), sCY + ( int )( sin( ang ) * r1     ),
+        tft.drawLine(
+            clockX + ( int )( cos( ang ) * radius ), clockY + ( int )( sin( ang ) * radius ),
+            clockX + ( int )( cos( ang ) * r1     ), clockY + ( int )( sin( ang ) * r1     ),
             tkcol );
     }
 
     // Hour numerals
-    clockSprite.setFreeFont( &FreeSans9pt7b );
-    clockSprite.setTextDatum( MC_DATUM );
-    clockSprite.setTextColor( mainHandColor );
+    tft.setFreeFont( &FreeSans9pt7b );
+    tft.setTextDatum( MC_DATUM );
+    tft.setTextColor( mainHandColor );
     for ( int n = 1; n <= 12; n++ ) {
         float ang = ( n * 30 - 90 ) * DEGTORAD_CF;
-        clockSprite.drawString( String( n ),
-                                sCX + ( int )( cos( ang ) * ( radius - 22 ) ),
-                                sCY + ( int )( sin( ang ) * ( radius - 22 ) ) );
+        tft.drawString( String( n ),
+                                clockX + ( int )( cos( ang ) * ( radius - 22 ) ),
+                                clockY + ( int )( sin( ang ) * ( radius - 22 ) ) );
     }
-    clockSprite.setFreeFont( NULL );
+    tft.setFreeFont( NULL );
 
     // Hands
     float hA = ( ( h % 12 ) + ( m / 60.0f ) ) * 30.0f - 90.0f;
     float mA = m * 6.0f  - 90.0f;
     float sA = s * 6.0f  - 90.0f;
 
-    clockSprite.drawLine( sCX, sCY,
-                          sCX + ( int )( cos( hA * DEGTORAD_CF ) * ( radius - 35 ) ),
-                          sCY + ( int )( sin( hA * DEGTORAD_CF ) * ( radius - 35 ) ),
+    tft.drawLine( clockX, clockY,
+                          clockX + ( int )( cos( hA * DEGTORAD_CF ) * ( radius - 35 ) ),
+                          clockY + ( int )( sin( hA * DEGTORAD_CF ) * ( radius - 35 ) ),
                           mainHandColor );
-    clockSprite.drawLine( sCX, sCY,
-                          sCX + ( int )( cos( mA * DEGTORAD_CF ) * ( radius - 20 ) ),
-                          sCY + ( int )( sin( mA * DEGTORAD_CF ) * ( radius - 20 ) ),
+    tft.drawLine( clockX, clockY,
+                          clockX + ( int )( cos( mA * DEGTORAD_CF ) * ( radius - 20 ) ),
+                          clockY + ( int )( sin( mA * DEGTORAD_CF ) * ( radius - 20 ) ),
                           mainHandColor );
-    clockSprite.drawLine( sCX, sCY,
-                          sCX + ( int )( cos( sA * DEGTORAD_CF ) * ( radius - 14 ) ),
-                          sCY + ( int )( sin( sA * DEGTORAD_CF ) * ( radius - 14 ) ),
+    tft.drawLine( clockX, clockY,
+                          clockX + ( int )( cos( sA * DEGTORAD_CF ) * ( radius - 14 ) ),
+                          clockY + ( int )( sin( sA * DEGTORAD_CF ) * ( radius - 14 ) ),
                           secColor );
-    clockSprite.fillCircle( sCX, sCY, 3, TFT_LIGHTGREY );
+    tft.fillCircle( clockX, clockY, 3, TFT_LIGHTGREY );
 
-    // Push sprite — single SPI burst, no intermediate state on screen
-    clockSprite.pushSprite( spriteX, spriteY );
+
 }
 
 void drawWeatherSection() {

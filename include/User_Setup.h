@@ -1,20 +1,12 @@
-// THIS CONFIG IS FOR THE ORIGINAL CYD (single USB port) WITH ILI9341 DISPLAY
-// [RJL] 2024-09-11 (updated 2026-02-23 for CYD1)
-//
-//                            USER DEFINED SETTINGS
-//   Set driver type, fonts to be loaded, pins used and SPI control method etc.
-
-// User defined information reported by "Read_User_Setup" test & diagnostics example
-#define USER_SETUP_INFO "User_Setup"
-
-// Define to disable all #warnings in library (can be put in User_Setup_Select.h)
-// #define DISABLE_ALL_LIBRARY_WARNINGS
-
-
-// Section 1. Call up the right driver file and any options for it
-#define ILI9341_DRIVER     // Standard ILI9341 driver
-// No TFT_RGB_ORDER override - ILI9341 defaults to RGB
-// No TFT_INVERSION - handled entirely in software via tft.invertDisplay()
+// ESP32-2432S028R dual USB, ST7789 panel variant
+#define USER_SETUP_INFO "CYD-LAND-ST7789"
+#define ST7789_DRIVER
+#define TFT_WIDTH 240
+#define TFT_HEIGHT 320
+#define TFT_RGB_ORDER TFT_RGB
+#define TFT_INVERSION_OFF
+// Set to 0 to skip the boot border test.
+#define CYD_PANEL_TEST 0
 
 // Section 2. Define the pins that are used to interface with the display here
 #define TFT_BL   21           // LED back-light control pin
@@ -39,7 +31,7 @@
 #define SMOOTH_FONT
 
 // Section 4. Other options
-#define SPI_FREQUENCY      55000000 // STM32 SPI1 only (SPI2 maximum is 27MHz)
+#define SPI_FREQUENCY 20000000 // Conservative display test speed
 #define SPI_READ_FREQUENCY 20000000
 #define SPI_TOUCH_FREQUENCY 2500000
 
@@ -50,3 +42,4 @@
 
 
 //  --- EOF --- //
+

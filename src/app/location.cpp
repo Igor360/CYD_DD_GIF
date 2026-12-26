@@ -1,3 +1,4 @@
+#include "../data/city_data.h"
 #include "location.h"
 #include <Arduino.h>
 #include <WiFi.h>
@@ -235,6 +236,11 @@ void applyLocation() {
     lat = 0.0;
     lon = 0.0;
 
+    for (const auto &country : countries)
+        if (selectedCountry==country.name) { lookupISOCode=country.code; break; }
+    if (selectedCountry=="Ukraine")
+        uaCoordinates(selectedCity,lat,lon);
+
     // Save to preferences
     prefs.begin( "sys", false );
     prefs.putString( "city", selectedCity );
@@ -247,7 +253,7 @@ void applyLocation() {
     prefs.putBool( "manualDst", false );
     prefs.putString( "isoCode", lookupISOCode );
 
-    // ALSO SAVE COORDINATES (now 0.0 so weather update will fetch correct ones next time)
+    // Store matched coordinates, or zero for online lookup.
     prefs.putFloat( "lat", lat );
     prefs.putFloat( "lon", lon );
 

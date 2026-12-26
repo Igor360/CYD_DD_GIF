@@ -199,7 +199,7 @@ bool lookupCityGeonames( String cityName, String countryHint ) {
     for ( int i = 0; i < COUNTRIES_COUNT; i++ ) {
         if ( String( countries[ i ].name ) == countryHint || String( countries[ i ].code ) == countryHint ) {
             for ( int j = 0; j < countries[ i ].cityCount; j++ ) {
-                if ( fuzzyMatch( cityName, countries[ i ].cities[ j ].name ) ) {
+                if ( String(countries[i].code)=="UA" ? cityName.equalsIgnoreCase(countries[i].cities[j].name) : fuzzyMatch(cityName,countries[i].cities[j].name) ) {
                     lookupCity = countries[ i ].cities[ j ].name;
                     lookupTimezone = countries[ i ].cities[ j ].timezone;
                     lookupGmtOffset = countries[ i ].cities[ j ].gmtOffset;

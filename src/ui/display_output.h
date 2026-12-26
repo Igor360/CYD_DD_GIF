@@ -1,0 +1,9 @@
+#pragma once
+#include <TFT_eSPI.h>
+extern TFT_eSPI panel;
+extern TFT_eSprite tft;
+void beginDisplay(bool flipped);
+void presentDisplay();
+void panelTest(bool throughCanvas);
+void stream332(const uint8_t *src, int count);
+void clearCanvas(uint16_t color);

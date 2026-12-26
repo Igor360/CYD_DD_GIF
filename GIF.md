@@ -1,0 +1,13 @@
+# Dashboard animations
+
+Tap the lower-left animation to cycle through Matrix, Rocket, Neon Highway, Campfire, Ghost, Coffee, UFO, Reef, Vinyl, Cube, Fireflies, Robot, Sleeping Cat, Typing Keyboard, Meteors, Jellyfish, Sunset, Pulse and Orbit. Tap current conditions above it to show or hide the forecast. Tapping the forecast also resumes the animation. Rebooting resets the choice to Matrix.
+
+The first 11 scenes are rendered directly by src/ui/loops.cpp. Standalone GIF copies in examples/loops are for external use and are not compiled into the firmware.
+
+To replace the final eight GIFs, pass one or more trusted GIF files in playback order. To restore all eight bundled clips run
+
+    python3 scripts/set_gif.py examples/robot.gif examples/sleeping-cat.gif examples/typing.gif examples/meteors.gif examples/jellyfish.gif examples/sunset.gif examples/pulse.gif examples/orbit.gif
+    pio run -e debug -t upload
+
+The firmware embeds all selected files in flash. Each GIF must fit inside 320 x 240. The player uses a single decoder and scales down to 154 x 118. If the firmware exceeds the OTA partition size, choose fewer or smaller files. Network requests may pause playback. The optional scripts/make_loops.py regenerates the four new animations using Pillow.
+Run python3 scripts/make_characters.py with Pillow 10.1 or newer to regenerate the three character loops.

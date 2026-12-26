@@ -8,7 +8,7 @@
 // ---------------------------------------------------------------------------
 // Externs – defined in main.cpp
 // ---------------------------------------------------------------------------
-extern TFT_eSPI  tft;
+#include "../ui/display_output.h"
 extern bool      isWhiteTheme;
 extern int       themeMode;
 extern uint16_t  blueDark;

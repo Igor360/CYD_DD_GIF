@@ -20,7 +20,7 @@ extern bool           isUpdating;
 extern int            updateProgress;
 extern String         updateStatus;
 extern ScreenState    currentState;
-extern TFT_eSPI       tft;
+#include "../ui/display_output.h"
 
 // UI function defined in main.cpp (Phase 3 will move it to ui/screen_firmware)
 void drawFirmwareScreen();
@@ -152,18 +152,19 @@ void performOTAUpdate() {
     updateProgress = 0;
     updateStatus = "Connecting...";
 
-    tft.fillScreen( TFT_BLACK );
+    clearCanvas( TFT_BLACK );
     tft.setTextColor( TFT_WHITE );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "FIRMWARE UPDATE", 160, 30, 2 );
 
     if ( downloadURL == "" ) {
         log_w( "[OTA] No download URL available!" );
-        tft.fillScreen( TFT_BLACK );
+        clearCanvas( TFT_BLACK );
         tft.setTextColor( TFT_RED );
         tft.drawString( "ERROR!", 160, 80, 2 );
         tft.setTextColor( TFT_WHITE );
         tft.drawString( "No download URL", 160, 110, 1 );
+        presentDisplay();
         delay( 3000 );
         isUpdating = false;
         currentState = FIRMWARE_SETTINGS;
@@ -218,6 +219,7 @@ void performOTAUpdate() {
                         tft.setTextColor( TFT_LIGHTGREY, TFT_BLACK );
                         String sizeStr = String( written / 1024 ) + " / " + String( contentLength / 1024 ) + " KB";
                         tft.drawString( sizeStr, 160, 140, 1 );
+                        presentDisplay();
 
                         if ( updateProgress % 10 == 0 ) {
                             log_d( "[OTA] Downloading: %d%%", updateProgress );
@@ -238,6 +240,7 @@ void performOTAUpdate() {
                 tft.fillRoundRect( 42, 102, ( i * 236 ) / 100, 21, 3, TFT_ORANGE );
                 tft.setTextColor( TFT_WHITE, TFT_BLACK );
                 tft.drawString( String( i ) + "%", 160, 112, 2 );
+                presentDisplay();
                 delay( 50 );
             }
 
@@ -247,11 +250,12 @@ void performOTAUpdate() {
                 updateStatus = "Update successful!";
                 log_i( "[OTA] Update successful!" );
 
-                tft.fillScreen( TFT_BLACK );
+                clearCanvas( TFT_BLACK );
                 tft.setTextColor( TFT_GREEN );
                 tft.drawString( "UPDATE SUCCESS!", 160, 100, 2 );
                 tft.setTextColor( TFT_WHITE );
                 tft.drawString( "Rebooting...", 160, 130, 1 );
+                presentDisplay();
                 delay( 2000 );
                 ESP.restart();
             }
@@ -260,7 +264,7 @@ void performOTAUpdate() {
                 updateStatus = "Update failed!";
                 log_e( "[OTA] Update failed: %s", Update.errorString() );
 
-                tft.fillScreen( TFT_BLACK );
+                clearCanvas( TFT_BLACK );
                 tft.setTextColor( TFT_RED );
                 tft.drawString( "UPDATE FAILED!", 160, 80, 2 );
                 tft.setTextColor( TFT_ORANGE );
@@ -271,6 +275,7 @@ void performOTAUpdate() {
                     tft.fillRect( 140, 150, 40, 20, TFT_BLACK );
                     tft.setTextColor( TFT_WHITE );
                     tft.drawString( String( i ), 160, 160, 2 );
+                    presentDisplay();
                     delay( 1000 );
                 }
 
@@ -285,7 +290,7 @@ void performOTAUpdate() {
             updateStatus = "Not enough space!";
             log_e( "[OTA] Not enough space!" );
 
-            tft.fillScreen( TFT_BLACK );
+            clearCanvas( TFT_BLACK );
             tft.setTextColor( TFT_RED );
             tft.drawString( "ERROR!", 160, 80, 2 );
             tft.setTextColor( TFT_WHITE );
@@ -295,6 +300,7 @@ void performOTAUpdate() {
             for ( int i = OTA_COUNTDOWN_SECS; i > 0; i-- ) {
                 tft.fillRect( 140, 150, 40, 20, TFT_BLACK );
                 tft.drawString( String( i ), 160, 160, 2 );
+                presentDisplay();
                 delay( 1000 );
             }
 
@@ -310,7 +316,7 @@ void performOTAUpdate() {
         updateStatus = "Download failed!";
         log_w( "[OTA] HTTP error: %d", httpCode );
 
-        tft.fillScreen( TFT_BLACK );
+        clearCanvas( TFT_BLACK );
         tft.setTextColor( TFT_RED );
         tft.drawString( "DOWNLOAD FAILED!", 160, 80, 2 );
         tft.setTextColor( TFT_WHITE );
@@ -320,6 +326,7 @@ void performOTAUpdate() {
         for ( int i = OTA_COUNTDOWN_SECS; i > 0; i-- ) {
             tft.fillRect( 140, 150, 40, 20, TFT_BLACK );
             tft.drawString( String( i ), 160, 160, 2 );
+            presentDisplay();
             delay( 1000 );
         }
 

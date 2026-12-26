@@ -1,3 +1,4 @@
+#include "net/clock_web.h"
 /*
 
 This is DataDisplayCYD.ino, with some additions.
@@ -56,7 +57,9 @@ Ref: https://github.com/lachimalaif/DataDisplay-V1-instalator/tree/main
 #define T_DOUT 39
 
 // ================= GLOBAL SETTINGS (Must be FIRST) =================
-TFT_eSPI tft = TFT_eSPI();  // pins defined in: include/User_Setup.h
+#include "ui/display_output.h"
+#include "ui/gif_player.h"
+
 XPT2046_Touchscreen ts( T_CS, T_IRQ );
 Preferences prefs;
 bool isWhiteTheme = false;  // NOW IT'S HERE, SO EVERYONE CAN SEE IT
@@ -69,9 +72,9 @@ bool invertColors = false;  // NEW VARIABLE: Invert colors for CYD boards with i
 bool displayFlipped = false; // true = rotation 3 (180° flipped), false = rotation 1 (normal)
 
 // ================= OTA UPDATE GLOBALS =================
-const char *FIRMWARE_VERSION = "2.1.1";  // CURRENT VERSION
-const char *VERSION_CHECK_URL = "https://raw.githubusercontent.com/Xylopyrographer/CYD_DD/main/version.json";
-const char *FIRMWARE_URL = "https://github.com/lachimalaif/DataDisplay-V1-instalator/releases/latest/download/DataDisplayCYD.ino.bin";
+const char *FIRMWARE_VERSION = "3.0.0";  // CURRENT VERSION
+const char *VERSION_CHECK_URL = "";
+const char *FIRMWARE_URL = "";
 
 String availableVersion = "";   // Available version from GitHub
 String downloadURL = "";        // Firmware download URL (from version.json)
@@ -293,27 +296,28 @@ void setup() {
     } // end if ( nvsInitialized )
 
     // ===== TFT LCD INITIALIZATION =====
-    tft.init();
-    tft.setRotation( displayFlipped ? 3 : 1 );
+    beginDisplay(displayFlipped);
 
-    // NOTE: ILI9341 (original CYD) does NOT have a hardware-inverted display.
-    // invertColors=false → normal display, invertColors=true → inverted display.
-    // (The CYD2U/ST7789 version used !invertColors to compensate HW inversion.)
+    Serial.printf("[PANEL] %s %dx%d rotation=%d\n", USER_SETUP_INFO,
+                  panel.width(), panel.height(), panel.getRotation());
+    // Use the same inversion preference at boot and in Graphics.
     delay( 50 );
-    tft.invertDisplay( invertColors );
+    panel.invertDisplay( invertColors );
     delay( 50 );
 
-    tft.fillScreen( getBgColor() ); // Fill screen with theme colour while backlight is still off
+    clearCanvas( getBgColor() ); // Fill screen with theme colour while backlight is still off
     backlightInit( brightness );     // Attach LEDC and reveal the screen at user brightness
+    panelTest(false);
 
-    log_d( "[SETUP] Display inverted (SW): %s | User wants inversion: %s", !invertColors ? "TRUE" : "FALSE", invertColors ? "YES" : "NO" );
+    log_d( "[SETUP] Display inverted (SW): %s | User wants inversion: %s", invertColors ? "TRUE" : "FALSE", invertColors ? "YES" : "NO" );
 
     log_d( "[SETUP] TFT initialized" );
 
     // ===== TOUCHSCREEN INITIALIZATION =====
     SPI.begin( T_CLK, T_DOUT, T_DIN );
     ts.begin();
-    ts.setRotation( 1 ); // Always 1 — coordinate mirroring for flip is handled by the loop-level map() min/max swap
+    ts.setRotation(1); // Flip is encoded in the calibration endpoints.
+    panelTest(true);
 
     log_d( "[SETUP] Touchscreen initialized" );
 
@@ -377,14 +381,14 @@ void setup() {
             showWifiResultScreen( false );
             currentState = WIFICONFIG;
             scanWifiNetworks();
-            drawInitialSetup();
+            drawInitialSetup(); presentDisplay();
         }
     }
     else {
         log_i( "[SETUP] No saved WiFi, showing setup screen" );
         currentState = WIFICONFIG;
         scanWifiNetworks();
-        drawInitialSetup();
+        drawInitialSetup(); presentDisplay();
     }
 
     log_i( "[SETUP] === Setup complete ===" );
@@ -395,6 +399,7 @@ void setup() {
 
 
 void loop() {
+    bool repaint = false;
     // AUTODIM LOGIC
     if ( millis() - lastBrightnessUpdate > BRIGHTNESS_UPDATE_INTERVAL ) {
         applyAutoDim();
@@ -418,8 +423,17 @@ void loop() {
         }
     }
 
+    static bool preferGif=true, runningGif=false, waitRelease=false;
+    clockWebPoll();
+    if(clockWebTakeClip()) {
+        runningGif=false;
+        preferGif=true;
+    }
+    if (waitRelease && !ts.touched()) waitRelease=false;
+    bool gifChanged=false;
+
     // 2. TOUCH HANDLING
-    if ( ts.touched() ) {
+    if ( !waitRelease && ts.touched() ) {
         if ( millis() - lastTouchTime < TOUCH_DEBOUNCE_MS ) {
             return;
         }
@@ -432,13 +446,26 @@ void loop() {
 
         TS_Point p = ts.getPoint();
         // Cal values already encode orientation (flipped set has min/max reversed)
-        int x = map( p.x, touchXMin, touchXMax, 0, SCREEN_WIDTH  );
-        int y = map( p.y, touchYMin, touchYMax, 0, SCREEN_HEIGHT );
-        x = constrain( x, 0, SCREEN_WIDTH - 1 );
-        y = constrain( y, 0, SCREEN_HEIGHT - 1 );
-
-        handleTouch( x, y );
+        int x = map(p.x, touchXMin, touchXMax, 0, SCREEN_WIDTH);
+        int y = map(p.y, touchYMin, touchYMax, 0, SCREEN_HEIGHT);
+        x = constrain(x, 0, SCREEN_WIDTH - 1);
+        y = constrain(y, 0, SCREEN_HEIGHT - 1);
+        repaint=true;
+        if(currentState==CLOCK && x<ClockGif::width) {
+            waitRelease=true;
+            if(y>=ClockGif::top && preferGif) {
+                nextGif();
+                runningGif=false;
+            } else {
+                preferGif=!preferGif;
+                if(runningGif) { stopGif(); runningGif=false; }
+                drawWeatherSection();
+            }
+        } else {
+            handleTouch(x,y);
+        }
     }
+    if(currentState!=CLOCK && runningGif) { stopGif(); runningGif=false; }
 
     // 3. INACTIVITY TIMEOUT — return to CLOCK after 3 min of no touch while in any settings/setup screen
     if ( currentState != CLOCK && millis() - lastTouchTime > SETTINGS_INACTIVITY_TIMEOUT ) {
@@ -451,7 +478,9 @@ void loop() {
         struct tm ti;
         if ( getLocalTime( &ti ) ) {
             if ( ti.tm_sec != lastSec ) {
+                repaint = true;
                 if ( lastSec == -1 ) {
+                    if(runningGif) { stopGif(); runningGif=false; }
                     // Loading screen is still showing from setup().
                     // Do all HTTP work first so it stays visible throughout,
                     // then build the clock display in one pass — no flicker.
@@ -466,7 +495,7 @@ void loop() {
                     }
 
                     // Now clear and paint the final layout
-                    tft.fillScreen( getBgColor() );
+                    clearCanvas( getBgColor() );
                     if ( themeMode == THEME_BLUE ) {
                         fillGradientVertical( 0, 0, 320, 240, blueDark, blueLight );
                     }
@@ -500,8 +529,10 @@ void loop() {
         }
         if ( millis() - lastWeatherUpdate > WEATHER_UPDATE_INTERVAL ) {
             if ( WiFi.status() == WL_CONNECTED && cityName != "" ) {
+                if(runningGif) { stopGif(); runningGif=false; }
                 fetchWeatherData();
                 drawWeatherSection();
+                repaint=true;
                 lastWeatherUpdate = millis();
             }
         }
@@ -528,6 +559,18 @@ void loop() {
             }
         }
     }
+    if(currentState==CLOCK && lastSec>=0 && preferGif && !isUpdating) {
+        if(!runningGif) runningGif=startGif();
+        if(!runningGif || !tickGif(millis(),gifChanged)) {
+            stopGif();
+            runningGif=preferGif=false;
+            drawWeatherSection();
+            repaint=true;
+            Serial.println("Clock GIF unavailable. Tap forecast to retry.");
+        }
+    }
+    if (repaint) presentDisplay();
+    else if(gifChanged) presentGif();
     delay( 20 );
 }
 

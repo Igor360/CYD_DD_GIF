@@ -1,3 +1,5 @@
+See [WEB-UI.md](WEB-UI.md) for the local weather and GIF controls.
+
 # Cheap Yellow Display Data Display
 #### (a.k.a. CYD_DD)
 

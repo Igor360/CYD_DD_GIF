@@ -1,3 +1,6 @@
+#include "../net/clock_web.h"
+#include "touch_handler.h"
+#include "wifi_layout.h"
 #include "screens.h"
 #include "theme.h"
 #include "icons.h"
@@ -16,7 +19,7 @@
 // ---------------------------------------------------------------------------
 // Externs - defined in main.cpp
 // ---------------------------------------------------------------------------
-extern TFT_eSPI tft;
+#include "../ui/display_output.h"
 extern bool     isWhiteTheme;
 extern int      themeMode;
 extern uint16_t blueLight;
@@ -122,7 +125,6 @@ extern bool   coordEditingLon;
 void   applyLocation();
 bool   lookupCountryGeonames( String countryName );
 bool   lookupCityGeonames( String cityName, String countryHint );
-void   getCountryCities( String countryName, String cities[], int &count );
 String obfuscatePassword( const String &plain );
 void   syncRegion();
 
@@ -133,11 +135,12 @@ void   syncRegion();
 // Called once from setup() after WiFi connects; stays on screen while NTP
 // syncs.  The first clock render blanks and rebuilds the display when ready.
 void drawLoadingScreen() {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     tft.setTextDatum( MC_DATUM );
     tft.setTextColor( getTextColor() );
     tft.drawString( "Loading information.", 160, 110, 2 );
     tft.drawString( "One moment...", 160, 140, 2 );
+    presentDisplay();
 }
 
 void drawSyncOverlay( const String &msg, bool okButton ) {
@@ -159,10 +162,11 @@ void drawSyncOverlay( const String &msg, bool okButton ) {
         tft.setTextColor( getTextColor() );
         tft.drawString( msg, 160, 126, 2 );
     }
+    presentDisplay();
 }
 
 void showWifiConnectingScreen( String ssid ) {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     tft.setTextColor( getTextColor() );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "Connecting to", 160, 80, 2 );
@@ -170,10 +174,11 @@ void showWifiConnectingScreen( String ssid ) {
     tft.drawString( ssid, 160, 110, 2 );
     tft.setTextColor( getTextColor() );
     tft.drawString( "Please wait...", 160, 150, 2 );
+    presentDisplay();
 }
 
 void showWifiResultScreen( bool success ) {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     if ( success ) {
         tft.setTextColor( TFT_GREEN );
         tft.setTextDatum( MC_DATUM );
@@ -184,15 +189,17 @@ void showWifiResultScreen( bool success ) {
         tft.setTextDatum( MC_DATUM );
         tft.drawString( "Connection FAILED", 160, 100, 2 );
     }
+    presentDisplay();
     delay( UI_SPLASH_DELAY_MS );
 }
 
 void scanWifiNetworks() {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     tft.setTextColor( getTextColor() );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "Scanning WiFi...", 160, 120, 2 );
 
+    presentDisplay();
     WiFi.mode( WIFI_STA );
     if ( WiFi.status() != WL_CONNECTED ) {
         WiFi.disconnect( false );
@@ -252,24 +259,26 @@ void runTouchCalibration() {
     const int T2X = 300, T2Y = 220;   // target 2 screen position
 
     // --- Step 1 ---
-    tft.fillScreen( BG );
+    clearCanvas( BG );
     tft.setTextColor( FG, BG );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "Touch Calibration", 160, 80, 2 );
     tft.drawString( "Tap the cross", 160, 110, 2 );
     drawCalTarget( T1X, T1Y, TFT_YELLOW );
+    presentDisplay();
     delay( 300 );
 
     TS_Point p1 = waitCalTouch();
     log_d( "[CAL] Point 1 raw: x=%d y=%d", p1.x, p1.y );
 
     // --- Step 2 ---
-    tft.fillScreen( BG );
+    clearCanvas( BG );
     tft.setTextColor( FG, BG );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "Touch Calibration", 160, 80, 2 );
     tft.drawString( "Tap the cross", 160, 110, 2 );
     drawCalTarget( T2X, T2Y, TFT_YELLOW );
+    presentDisplay();
     delay( 300 );
 
     TS_Point p2 = waitCalTouch();
@@ -312,18 +321,19 @@ void runTouchCalibration() {
     prefs.end();
 
     // --- Done ---
-    tft.fillScreen( BG );
+    clearCanvas( BG );
     tft.setTextColor( TFT_GREEN, BG );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "Calibration saved!", 160, 110, 2 );
     tft.drawString( "Returning to settings...", 160, 135, 2 );
+    presentDisplay();
     delay( 1500 );
 }
 
 void drawCoordInputScreen() {
     uint16_t bg = getBgColor();
     uint16_t txt = getTextColor();
-    tft.fillScreen( bg );
+    clearCanvas( bg );
 
     tft.setTextDatum( MC_DATUM );
     tft.setTextColor( txt, bg );
@@ -384,7 +394,7 @@ void drawCoordInputScreen() {
 }
 
 void drawCountryLookupConfirm() {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     tft.setTextColor( getTextColor() );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "COUNTRY FOUND", 160, 30, 4 );
@@ -406,7 +416,7 @@ void drawCountryLookupConfirm() {
 }
 
 void drawCityLookupConfirm() {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     tft.setTextColor( getTextColor() );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "CITY FOUND", 160, 30, 4 );
@@ -432,7 +442,7 @@ void drawCityLookupConfirm() {
 }
 
 void drawCustomCountryInput() {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     tft.setTextColor( getTextColor() );
     tft.setTextDatum( MC_DATUM );
     tft.setFreeFont( &FreeSansBold12pt7b );
@@ -508,7 +518,7 @@ bool isTouchInMenuItem( int x, int y, int itemIndex ) {
 }
 
 void drawSettingsScreen() {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     tft.setTextColor( getTextColor() );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "SETTINGS", 160, 30, 4 );
@@ -549,7 +559,7 @@ void drawSettingsScreen() {
 void drawWeatherScreen() {
     uint16_t bg = getBgColor();
     uint16_t txt = getTextColor();
-    tft.fillScreen( bg );
+    clearCanvas( bg );
 
     // ===== NADPIS =====
     tft.setFreeFont( &FreeSans12pt7b );
@@ -652,6 +662,11 @@ void drawWeatherScreen() {
     tft.fillRoundRect( 40, 152, 240, 16, 4, TFT_DARKGREY );
     tft.setTextColor( TFT_WHITE );
     tft.drawString( "BACK TO SETTINGS", 160, 160, 1 );
+    if (WiFi.status()==WL_CONNECTED) {
+        tft.setTextColor(txt,bg);
+        tft.drawString("http://"+WiFi.localIP().toString(),160,191,2);
+        tft.drawString("Web code  "+clockWebCode(),160,216,2);
+    }
 }
 
 // Repaint only the DST toggle button — avoids a full fillScreen redraw
@@ -798,7 +813,7 @@ void clearSyncOverlay() {
 }
 
 void drawRegionalScreen() {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     tft.setTextColor( getTextColor() );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "REGIONAL SETUP", 160, 30, 4 );
@@ -869,7 +884,7 @@ void drawRegionalScreen() {
 }
 
 void drawCountrySelection() {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     tft.setTextColor( getTextColor() );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "SELECT COUNTRY", 160, 30, 4 );
@@ -902,15 +917,18 @@ void drawCountrySelection() {
 }
 
 void drawCitySelection() {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     tft.setTextColor( getTextColor() );
     tft.setTextDatum( MC_DATUM );
-    tft.drawString( selectedCountry, 160, 15, 2 );
-    tft.drawString( "SELECT CITY", 160, 35, 4 );
-
-    String cities[ 20 ];
-    int cityCount = 0;
-    getCountryCities( selectedCountry, cities, cityCount );
+    const CityPage page=cityPage(selectedCountry);
+    const int cityCount=page.count;
+    if(cityOffset<0 || cityOffset>=cityCount) cityOffset=0;
+    String heading=selectedCountry;
+    if(selectedCountry=="Ukraine" && !page.regions) heading=uaRegions[uaRegion].name;
+    heading+="   "; heading+=String(cityOffset/5+1); heading+="/"; heading+=String((cityCount+4)/5);
+    tft.setFreeFont(nullptr);
+    tft.drawString(heading,160,13,2);
+    tft.drawString(page.regions?"SELECT REGION":"SELECT CITY",160,36,4);
 
     tft.setTextDatum( ML_DATUM );
 
@@ -918,11 +936,8 @@ void drawCitySelection() {
     for ( int i = cityOffset; i < cityOffset + itemsPerScreen && i < cityCount; i++ ) {
         int idx = i - cityOffset;
         int yPos = 70 + idx * 30;
-        String txt = cities[ i ];
-        if ( txt.length() > 20 ) {
-            txt = txt.substring( 0, 17 ) + "...";
-        }
-        tft.drawString( txt, 15, yPos, 2 );
+        String txt = page.label(i);
+        tft.drawString(txt,15,yPos,tft.textWidth(txt,2)>230 ? 1 : 2);
         tft.drawFastHLine( 10, yPos + 20, 240, TFT_DARKGREY );
     }
 
@@ -938,7 +953,7 @@ void drawCitySelection() {
 }
 
 void drawLocationConfirm() {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     tft.setTextColor( getTextColor() );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "CONFIRM LOCATION", 160, 30, 4 );
@@ -952,9 +967,9 @@ void drawLocationConfirm() {
     tft.setTextColor( TFT_SKYBLUE );
     tft.drawString( selectedCountry, 40, 150, 2 );
     tft.setTextColor( getTextColor() );
-    tft.drawString( "Timezone", 40, 180, 2 );
+    tft.drawString( "Timezone", 40, 172, 2 );
     tft.setTextColor( TFT_SKYBLUE );
-    tft.drawString( selectedTimezone, 40, 200, 2 );
+    tft.drawString( selectedTimezone, 40, 191, 2 );
 
     tft.setTextDatum( MC_DATUM );
     tft.drawRoundRect( 40, 205, 105, 30, 6, TFT_GREEN );
@@ -964,7 +979,7 @@ void drawLocationConfirm() {
 }
 
 void drawCustomCityInput() {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     tft.setTextColor( getTextColor() );
     tft.setTextDatum( MC_DATUM );
     tft.setFreeFont( &FreeSansBold12pt7b );
@@ -1039,7 +1054,7 @@ void drawCustomCityInput() {
 }
 
 void drawFirmwareScreen() {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
 
     if ( themeMode == THEME_BLUE ) {
         fillGradientVertical( 0, 0, 320, 240, blueDark, blueLight );
@@ -1126,7 +1141,7 @@ void drawFirmwareScreen() {
 }
 
 void drawGraphicsScreen() {
-    tft.fillScreen( getBgColor() );
+    clearCanvas( getBgColor() );
     tft.setTextColor( getTextColor() );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "GRAPHICS", 160, 30, 4 );
@@ -1414,164 +1429,106 @@ void redrawBrightnessSlider() {
     tft.setTextColor( getTextColor() );  // restore no-bg mode for other callers
 }
 
-void drawInitialSetup() {
-    tft.fillScreen( getBgColor() );
-    tft.setTextColor( getTextColor() );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "WIFI SELECTION", 160, 15, 2 );
-    tft.setTextDatum( ML_DATUM );
-
-    if ( wifiCount == 0 ) {
-        tft.drawString( "No networks found", 15, 45, 2 );
-    }
-    else {
-        // Show up to 5 rows — row 5 is reserved for the pinned "Other..." entry
-        for ( int i = wifiOffset; i < wifiOffset + 5 && i < wifiCount; i++ ) {
-            int idx = i - wifiOffset;
-            String txt = wifiSSIDs[ i ];
-            if ( txt.length() > 18 ) {
-                txt = txt.substring( 0, 15 ) + "...";
-            }
-            tft.drawString( txt, 15, 45 + idx * 30, 2 );
-            tft.drawFastHLine( 10, 62 + idx * 30, 240, TFT_DARKGREY );
-        }
-    }
-
-    // "Other..." is always pinned at row 5 — visible regardless of scroll position
-    tft.setTextColor( TFT_BLUE );
-    tft.drawString( "Other...", 15, 45 + 5 * 30, 2 );
-    tft.drawFastHLine( 10, 62 + 5 * 30, 240, TFT_DARKGREY );
-    tft.setTextColor( getTextColor() );
-
-    // Navigation arrows
-    // Back arrow - only if we already have a saved WiFi (not in initial setup with no data)
-    if ( ssid != "" ) {
-        drawArrowBack( 265, 50, TFT_RED );
-    }
-
-    // Up arrow
-    if ( wifiOffset > 0 ) {
-        drawArrowUp( 265, 110, TFT_BLUE );
-    }
-
-    // Down arrow — more networks exist above the pinned "Other..." row
-    if ( wifiOffset + 5 < wifiCount ) {
-        drawArrowDown( 265, 170, TFT_BLUE );
-    }
+namespace WifiUI {
+static uint16_t surface() { return getBgColor()==TFT_WHITE ? 0xDEFB : 0x21AA; }
+static uint16_t ink() { return getBgColor()==TFT_WHITE ? TFT_BLACK : TFT_WHITE; }
+static const uint16_t mint=0x4F39;
+static void tile(Box b,const String &label,bool active=false) {
+    uint16_t bg=active?mint:surface();
+    tft.fillRoundRect(b.x,b.y,b.w,b.h,5,bg);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(active?TFT_BLACK:ink(),bg);
+    tft.drawString(label,b.x+b.w/2,b.y+b.h/2,2);
+}
+static String shorten(String s,int width) {
+    if(tft.textWidth(s,2)<=width) return s;
+    while(s.length() && tft.textWidth(s+"...",2)>width) s.remove(s.length()-1);
+    return s+"...";
+}
+static void header(const String &title,const String &detail) {
+    clearCanvas(getBgColor());
+    tft.setFreeFont(nullptr);
+    tft.setTextSize(1);
+    tft.setTextDatum(ML_DATUM);
+    tft.setTextColor(getTextColor(),getBgColor());
+    tft.drawString(title,9,17,2);
+    tft.setTextDatum(MR_DATUM);
+    tft.setTextColor(getBgColor()==TFT_WHITE ? TFT_DARKGREY : mint,getBgColor());
+    tft.drawString(shorten(detail,165),311,17,2);
+}
 }
 
-void drawKeyboardScreen() {
-    tft.fillScreen( getBgColor() );
-    tft.setTextColor( getTextColor() );
-    tft.setTextDatum( MC_DATUM );
-    tft.setFreeFont( &FreeSansBold12pt7b );
-
-    String title = "WiFi Password";
-    if ( currentState == SSID_INPUT ) {
-        title = "Enter SSID";
+void drawInitialSetup() {
+    using namespace WifiUI;
+    header("Wi-Fi networks",String(wifiCount)+" found");
+    for(int r=0;r<6;r++) {
+        int i=wifiOffset+r;
+        if(r!=5 && i>=wifiCount) continue;
+        Box b=network(r);
+        bool other=r==5;
+        uint16_t bg=other?mint:surface();
+        tft.fillRoundRect(b.x,b.y,b.w,b.h,5,bg);
+        tft.setTextDatum(ML_DATUM);
+        tft.setTextColor(other?TFT_BLACK:ink(),bg);
+        tft.drawString(other?String("+  Other network"):shorten(wifiSSIDs[i],208),16,b.y+14,2);
+        if(!other) tft.drawString(">",235,b.y+14,2);
     }
-    else if ( currentState == CUSTOMCITYINPUT ) {
-        title = "Enter City Name";
+    if(!wifiCount) {
+        tft.setTextColor(getTextColor(),getBgColor());
+        tft.drawString("No networks found",16,55,2);
     }
-    else if ( currentState == CUSTOMCOUNTRYINPUT ) {
-        title = "Enter Country Name";
-    }
-    tft.drawString( title, 160, 20 );
-
-    tft.drawRect( 10, 40, 300, 30, isWhiteTheme ? TFT_BLACK : TFT_WHITE );
-    tft.setFreeFont( &FreeSans9pt7b );
-    tft.setTextDatum( ML_DATUM );
-    // DISPLAY LOGIC: Asterisks only for WiFi password and only when showPassword is false
-    if ( currentState == KEYBOARD && !showPassword ) {
-        String stars = "";
-        for ( int i = 0; i < passwordBuffer.length(); i++ ) {
-            stars += "*";
-        }
-        tft.drawString( stars, 20, 55 );
-    }
-    else {
-        tft.drawString( passwordBuffer, 20, 55 );
-    }
-
-    // VISIBILITY TOGGLE (only for WiFi password keyboard, not SSID entry)
-    if ( currentState == KEYBOARD ) {
-        tft.setTextDatum( MC_DATUM );
-        tft.drawRect( 250, 140, 60, 25, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
-        tft.setFreeFont( &FreeSans9pt7b );
-        tft.drawString( showPassword ? "Hide" : "Show", 280, 153 );
-    }
-
-    // Keyboard
-    tft.setFreeFont( &FreeSans9pt7b );
-    tft.setTextDatum( MC_DATUM );
-
-    const char *rows[] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
-    if ( keyboardNumbers ) {
-        // NUMBER MODE: row 1 digits, rows 2 and 3 special characters
-        rows[ 0 ] = "1234567890";
-        rows[ 1 ] = "!@#$%^&*(/";
-        rows[ 2 ] = ")-_+=.,?";
-    }
-
-    for ( int r = 0; r < 3; r++ ) {
-        int len = strlen( rows[ r ] );
-        for ( int i = 0; i < len; i++ ) {
-            int btnX = i * 29 + 2;
-            int btnY = 80 + r * 30;
-            tft.drawRect( btnX, btnY, 26, 26, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
-            char ch = rows[ r ][ i ];
-            if ( keyboardShift && !keyboardNumbers ) {
-                ch = toupper( ch );
-            }
-            tft.drawString( String( ch ), btnX + 13, btnY + 15 );
-        }
-    }
-
-    // Space bar and function buttons
-    tft.drawRect( 2, 170, 316, 25, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "Space", 160, 183 );
-
-    int bw = 64;
-    int by = 198;
-    int bh = 35;
-    tft.setTextColor( isWhiteTheme ? TFT_BLACK : TFT_WHITE );
-    tft.drawRect( 0 * bw + 2, by, bw - 4, bh, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
-    tft.drawString( "Shift", 0 * bw + bw / 2, by + 18 );
-    tft.drawRect( 1 * bw + 2, by, bw - 4, bh, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
-    tft.drawString( "123", 1 * bw + bw / 2, by + 18 );
-    tft.drawRect( 2 * bw + 2, by, bw - 4, bh, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
-    tft.drawString( "Del", 2 * bw + bw / 2, by + 18 );
-    tft.setTextColor( TFT_RED );
-    tft.drawRect( 3 * bw + 2, by, bw - 4, bh, TFT_RED );
-    tft.drawString( "Back", 3 * bw + bw / 2, by + 18 );
-    tft.setTextColor( TFT_GREEN );
-    tft.drawRect( 4 * bw + 2, by, bw - 4, bh, TFT_GREEN );
-    tft.drawString( "OK", 4 * bw + bw / 2, by + 18 );
-    tft.setTextColor( isWhiteTheme ? TFT_BLACK : TFT_WHITE );
+    if(ssid.length()) tile(nav(0),"Back");
+    if(wifiOffset>0) tile(nav(1),"Up");
+    if(wifiOffset+5<wifiCount) tile(nav(2),"Down");
+    tft.setTextDatum(MC_DATUM);
 }
 
 void updateKeyboardText() {
-    // Clear only the inside of the text box to avoid flickering the rest of the keyboard
-    tft.fillRect( 11, 41, 298, 28, isWhiteTheme ? TFT_WHITE : TFT_BLACK );
+    using namespace WifiUI;
+    bool pass=currentState==KEYBOARD;
+    int width=pass?236:308;
+    tft.setFreeFont(nullptr);
+    tft.fillRoundRect(6,36,width,32,6,surface());
+    String text;
+    if(pass && !showPassword) {
+        for(unsigned i=0;i<passwordBuffer.length();i++) text+='*';
+    } else text=passwordBuffer;
+    while(text.length() && tft.textWidth(text,2)>width-26) text.remove(0,1);
+    tft.setTextDatum(ML_DATUM);
+    tft.setTextColor(ink(),surface());
+    tft.drawString(text,15,52,2);
+    tft.fillRect(17+tft.textWidth(text,2),44,2,16,ink());
+    if(pass) tile(visibility(),showPassword?"Hide":"Show",showPassword);
+    tft.setTextDatum(MC_DATUM);
+}
 
-    tft.setFreeFont( &FreeSans9pt7b );
-    tft.setTextColor( isWhiteTheme ? TFT_BLACK : TFT_WHITE );
-    tft.setTextDatum( ML_DATUM );
-
-    if ( currentState == KEYBOARD && !showPassword ) {
-        String stars = "";
-        for ( int i = 0; i < passwordBuffer.length(); i++ ) {
-            stars += "*";
+void drawKeyboardScreen() {
+    using namespace WifiUI;
+    bool pass=currentState==KEYBOARD;
+    header(pass?"Wi-Fi password":"Network name",pass?selectedSSID:String("SSID"));
+    updateKeyboardText();
+    for(int r=0;r<3;r++) {
+        const char *chars=row(keyboardNumbers,r);
+        for(int i=0;chars[i];i++) {
+            char c=chars[i];
+            if(keyboardShift && !keyboardNumbers) c=toupper(c);
+            tile(key(keyboardNumbers,r,i),String(c));
         }
-        tft.drawString( stars, 20, 55 );
     }
-    else {
-        tft.drawString( passwordBuffer, 20, 55 );
-    }
+    tile(space(),"Space");
+    tile(action(0),"Shift",keyboardShift && !keyboardNumbers);
+    tile(action(1),keyboardNumbers?"ABC":"123");
+    tile(action(2),"Del");
+    tile(action(3),"Back");
+    tile(action(4),pass?"Join":"Next",true);
+    tft.setTextColor(getTextColor());
 }
 
 void handleKeyboardTouch( int x, int y ) {
+    if (currentState==KEYBOARD || currentState==SSID_INPUT) {
+        handleTouch(x,y);
+        return;
+    }
     log_d( "[KEYBOARD] Touch detected at X=%d, Y=%d", x, y );
     // ========== DETECT LETTERS AND DIGITS IN KEYBOARD ROWS ==========
     for ( int r = 0; r < 3; r++ ) {

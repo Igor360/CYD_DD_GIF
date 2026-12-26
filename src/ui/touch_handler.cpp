@@ -1,3 +1,4 @@
+#include "wifi_layout.h"
 #include <XPT2046_Touchscreen.h>
 
 #include "touch_handler.h"
@@ -24,7 +25,7 @@
 // ---------------------------------------------------------------------------
 // Externs — all defined in main.cpp
 // ---------------------------------------------------------------------------
-extern TFT_eSPI   tft;
+#include "../ui/display_output.h"
 extern XPT2046_Touchscreen ts;
 extern bool       isWhiteTheme;
 extern int        themeMode;
@@ -148,7 +149,6 @@ bool   getTimezoneForCity( String countryName, String city, String &timezone,
                            int &gmt, int &dst );
 bool   lookupCountryGeonames( String countryName );
 bool   lookupCityGeonames( String cityName, String countryHint );
-void   getCountryCities( String countryName, String cities[], int &count );
 String obfuscatePassword( const String &plain );
 String syncRegion();
 // ---------------------------------------------------------------------------
@@ -267,227 +267,66 @@ void handleTouch( int x, int y ) {
         }
 
         case WIFICONFIG: {
-            if ( ssid != "" && x >= 265 && x <= 315 && y >= 50 && y <= 100 ) {
-                currentState = SETTINGS;
-                menuOffset = 0;
+            using namespace WifiUI;
+            if (ssid.length() && nav(0).hit(x,y)) {
+                currentState=SETTINGS;
+                menuOffset=0;
                 drawSettingsScreen();
-            }
-            else if ( x >= 265 && x <= 315 && y >= 110 && y <= 160 ) {
-                if ( wifiOffset > 0 ) {
-                    wifiOffset--;
-                    drawInitialSetup();
-                }
-            }
-            else if ( x >= 265 && x <= 315 && y >= 170 && y <= 220 ) {
-                if ( wifiOffset + 5 < wifiCount ) {
-                    wifiOffset++;
-                    drawInitialSetup();
-                }
-            }
-            else {
-                bool handled = false;
-                // Only rows 0-4 are scrollable network entries; row 5 is the pinned "Other..."
-                for ( int i = wifiOffset; i < wifiOffset + 5 && i < wifiCount; i++ ) {
-                    int idx = i - wifiOffset;
-                    int yPos = 45 + idx * 30;
-                    if ( y >= yPos && y <= yPos + 25 ) {
-                        selectedSSID = wifiSSIDs[ i ];
-                        currentState = KEYBOARD;
-                        passwordBuffer = "";
-                        keyboardNumbers = false;
-                        keyboardShift = false;
-                        drawKeyboardScreen();
-                        handled = true;
-                        break;
-                    }
-                }
-                // Check tap on "Other..." row — always pinned at row 5
-                if ( !handled ) {
-                    int yPos = 45 + 5 * 30;
-                    if ( y >= yPos && y <= yPos + 25 ) {
-                        selectedSSID = "";
-                        currentState = SSID_INPUT;
-                        passwordBuffer = "";
-                        keyboardNumbers = false;
-                        keyboardShift = false;
-                        drawKeyboardScreen();
-                    }
-                }
-            }
-            break;
-        }
-
-        case SSID_INPUT: {
-            // Same key handling as KEYBOARD
-            for ( int r = 0; r < 3; r++ ) {
-                const char *row;
-                if ( keyboardNumbers ) {
-                    if ( r == 0 ) {
-                        row = "1234567890";
-                    }
-                    else if ( r == 1 ) {
-                        row = "!@#$%^&*(/";
-                    }
-                    else {
-                        row = ")-_+=.,?";
-                    }
-                }
-                else {
-                    if ( r == 0 ) {
-                        row = "qwertyuiop";
-                    }
-                    else if ( r == 1 ) {
-                        row = "asdfghjkl";
-                    }
-                    else {
-                        row = "zxcvbnm";
-                    }
-                }
-                int len = strlen( row );
-                for ( int i = 0; i < len; i++ ) {
-                    int btnX = i * 29 + 2;
-                    int btnY = 80 + r * 30;
-                    if ( x >= btnX && x <= btnX + 26 && y >= btnY && y <= btnY + 26 ) {
-                        char ch = row[ i ];
-                        if ( keyboardShift && !keyboardNumbers ) {
-                            ch = toupper( ch );
-                        }
-                        passwordBuffer += ch;
-                        updateKeyboardText();
-                        delay( UI_DEBOUNCE_MS );
-                        return;
-                    }
-                }
-            }
-            if ( x >= 2 && x <= 318 && y >= 170 && y <= 195 ) {
-                passwordBuffer += " ";
-                updateKeyboardText();
-                delay( UI_DEBOUNCE_MS );
-                return;
-            }
-            int bw = 64;
-            int by = 198;
-            int bh = 35;
-            if ( x >= 0 && x <= bw && y >= by && y <= by + bh ) {
-                keyboardShift = !keyboardShift;
-                drawKeyboardScreen();
-                delay( UI_DEBOUNCE_MS );
-                return;
-            }
-            if ( x >= bw && x <= 2 * bw && y >= by && y <= by + bh ) {
-                keyboardNumbers = !keyboardNumbers;
-                drawKeyboardScreen();
-                delay( UI_DEBOUNCE_MS );
-                return;
-            }
-            if ( x >= 2 * bw && x <= 3 * bw && y >= by && y <= by + bh ) {
-                if ( passwordBuffer.length() > 0 ) {
-                    passwordBuffer.remove( passwordBuffer.length() - 1 );
-                    updateKeyboardText();
-                    delay( UI_DEBOUNCE_MS );
-                }
-                return;
-            }
-            // Back – return to WiFi list
-            if ( x >= 3 * bw && x <= 4 * bw && y >= by && y <= by + bh ) {
-                passwordBuffer = "";
-                currentState = WIFICONFIG;
+            } else if (wifiOffset>0 && nav(1).hit(x,y)) {
+                --wifiOffset;
                 drawInitialSetup();
-                delay( TOUCH_DEBOUNCE_MS );
-                return;
-            }
-            // OK – confirm SSID, move to password entry
-            if ( x >= 4 * bw && x <= 5 * bw && y >= by && y <= by + bh ) {
-                selectedSSID = passwordBuffer;
-                passwordBuffer = "";
-                keyboardNumbers = false;
-                keyboardShift = false;
-                currentState = KEYBOARD;
+            } else if (wifiOffset+5<wifiCount && nav(2).hit(x,y)) {
+                ++wifiOffset;
+                drawInitialSetup();
+            } else for(int r=0;r<6;r++) {
+                if(!network(r).hit(x,y)) continue;
+                if(r!=5 && wifiOffset+r>=wifiCount) break;
+                selectedSSID=r==5?String(""):wifiSSIDs[wifiOffset+r];
+                currentState=r==5?SSID_INPUT:KEYBOARD;
+                passwordBuffer="";
+                showPassword=keyboardNumbers=keyboardShift=false;
                 drawKeyboardScreen();
-                delay( TOUCH_DEBOUNCE_MS );
-                return;
+                break;
             }
             break;
         }
-
+        case SSID_INPUT:
         case KEYBOARD: {
-            for ( int r = 0; r < 3; r++ ) {
-                const char *row;
-                if ( keyboardNumbers ) {
-                    if ( r == 0 ) {
-                        row = "1234567890";
-                    }
-                    else if ( r == 1 ) {
-                        row = "!@#$%^&*(/";
-                    }
-                    else {
-                        row = ")-_+=.,?";
-                    }
-                }
-                else {
-                    if ( r == 0 ) {
-                        row = "qwertyuiop";
-                    }
-                    else if ( r == 1 ) {
-                        row = "asdfghjkl";
-                    }
-                    else {
-                        row = "zxcvbnm";
-                    }
-                }
-                int len = strlen( row );
-                for ( int i = 0; i < len; i++ ) {
-                    int btnX = i * 29 + 2;
-                    int btnY = 80 + r * 30;
-                    if ( x >= btnX && x <= btnX + 26 && y >= btnY && y <= btnY + 26 ) {
-                        char ch = row[ i ];
-                        if ( keyboardShift && !keyboardNumbers ) {
-                            ch = toupper( ch );
-                        }
-                        passwordBuffer += ch;
-                        updateKeyboardText();
-                        delay( UI_DEBOUNCE_MS );
-                        return;
-                    }
-                }
-            }
-            if ( x >= 2 && x <= 318 && y >= 170 && y <= 195 ) {
-                passwordBuffer += " ";
+            using namespace WifiUI;
+            char c=keyAt(keyboardNumbers,x,y);
+            if(c) {
+                if(keyboardShift && !keyboardNumbers) c=toupper(c);
+                passwordBuffer+=c;
                 updateKeyboardText();
-                delay( UI_DEBOUNCE_MS );
-                return;
-            }
-            int bw = 64;
-            int by = 198;
-            int bh = 35;
-            if ( x >= 0 && x <= bw && y >= by && y <= by + bh ) {
-                keyboardShift = !keyboardShift;
+            } else if(currentState==KEYBOARD && visibility().hit(x,y)) {
+                showPassword=!showPassword;
                 drawKeyboardScreen();
-                delay( UI_DEBOUNCE_MS );
-                return;
-            }
-            if ( x >= bw && x <= 2 * bw && y >= by && y <= by + bh ) {
-                keyboardNumbers = !keyboardNumbers;
+            } else if(action(0).hit(x,y)) {
+                if(!keyboardNumbers) keyboardShift=!keyboardShift;
                 drawKeyboardScreen();
-                delay( UI_DEBOUNCE_MS );
-                return;
-            }
-            if ( x >= 2 * bw && x <= 3 * bw && y >= by && y <= by + bh ) {
-                if ( passwordBuffer.length() > 0 ) {
-                    passwordBuffer.remove( passwordBuffer.length() - 1 );
-                    updateKeyboardText();
-                    delay( UI_DEBOUNCE_MS );
-                }
-                return;
-            }
-            if ( x >= 3 * bw && x <= 4 * bw && y >= by && y <= by + bh ) {
-                passwordBuffer = "";
-                currentState = WIFICONFIG;
+            } else if(action(1).hit(x,y)) {
+                keyboardNumbers=!keyboardNumbers;
+                drawKeyboardScreen();
+            } else if(action(2).hit(x,y)) {
+                if(passwordBuffer.length()) passwordBuffer.remove(passwordBuffer.length()-1);
+                updateKeyboardText();
+            } else if(action(3).hit(x,y)) {
+                passwordBuffer="";
+                showPassword=false;
+                currentState=WIFICONFIG;
                 drawInitialSetup();
-                delay( TOUCH_DEBOUNCE_MS );
-                return;
-            }
-            if ( x >= 4 * bw && x <= 5 * bw && y >= by && y <= by + bh ) {
+            } else if(action(4).hit(x,y)) {
+                if(currentState==SSID_INPUT) {
+                    if(!passwordBuffer.length()) return;
+                    selectedSSID=passwordBuffer;
+                    passwordBuffer="";
+                    showPassword=keyboardNumbers=keyboardShift=false;
+                    currentState=KEYBOARD;
+                    drawKeyboardScreen();
+                    delay(TOUCH_DEBOUNCE_MS);
+                    return;
+                }
+                showPassword=false;
                 prefs.begin( "sys", false );
                 prefs.putString( "ssid", selectedSSID );
                 prefs.putString( "pass", obfuscatePassword( passwordBuffer ) );
@@ -520,12 +359,7 @@ void handleTouch( int x, int y ) {
                 delay( TOUCH_DEBOUNCE_MS );
                 return;
             }
-            if ( x >= 250 && x <= 310 && y >= 140 && y <= 165 ) {
-                showPassword = !showPassword;
-                drawKeyboardScreen();
-                delay( UI_DEBOUNCE_MS );
-                return;
-            }
+            delay(UI_DEBOUNCE_MS);
             break;
         }
 
@@ -817,23 +651,23 @@ void handleTouch( int x, int y ) {
         }
 
         case COUNTRYSELECT: {
-            if ( x >= 230 && x <= 320 && y >= 45 && y <= 95 ) {
+            if ( x >= 258 && x <= 320 && y >= 45 && y <= 95 ) {
                 if ( countryOffset > 0 ) {
                     countryOffset--;
                 }
                 drawCountrySelection();
             }
-            else if ( x >= 230 && x <= 320 && y >= 180 && y <= 230 ) {
+            else if ( x >= 258 && x <= 320 && y >= 180 && y <= 230 ) {
                 if ( countryOffset + 5 < COUNTRIES_COUNT ) {
                     countryOffset++;
                 }
                 drawCountrySelection();
             }
-            else if ( x >= 230 && x <= 320 && y >= 110 && y <= 160 ) {
+            else if ( x >= 258 && x <= 320 && y >= 110 && y <= 160 ) {
                 currentState = REGIONALCONFIG;
                 drawRegionalScreen();
             }
-            else if ( y >= 70 + 5 * 30 && y <= 70 + 6 * 30 ) {
+            else if ( x < 258 && y >= 206 && y <= 70 + 6 * 30 ) {
                 customCountryInput = "";
                 currentState = CUSTOMCOUNTRYINPUT;
                 keyboardNumbers = false;
@@ -844,7 +678,8 @@ void handleTouch( int x, int y ) {
                 for ( int i = countryOffset; i < countryOffset + 5 && i < COUNTRIES_COUNT; i++ ) {
                     int idx = i - countryOffset;
                     int yPos = 70 + idx * 30;
-                    if ( y >= yPos && y <= yPos + 25 ) {
+                    if ( x < 258 && y >= yPos-14 && y < yPos+16 ) {
+                        uaRegion = -1;
                         selectedCountry = String( countries[ i ].name );
                         currentState = CITYSELECT;
                         cityOffset = 0;
@@ -857,27 +692,32 @@ void handleTouch( int x, int y ) {
         }
 
         case CITYSELECT: {
-            String cities[ 20 ];
-            int cityCount = 0;
-            getCountryCities( selectedCountry, cities, cityCount );
-            if ( x >= 230 && x <= 320 && y >= 45 && y <= 95 ) {
+            const CityPage page=cityPage(selectedCountry);
+            const int cityCount=page.count;
+            if ( x >= 258 && x <= 320 && y >= 45 && y <= 95 ) {
                 if ( cityOffset > 0 ) {
-                    cityOffset--;
+                    cityOffset = cityOffset>=5 ? cityOffset-5 : 0;
                 }
                 drawCitySelection();
             }
-            else if ( x >= 230 && x <= 320 && y >= 180 && y <= 230 ) {
+            else if ( x >= 258 && x <= 320 && y >= 180 && y <= 230 ) {
                 if ( cityOffset + 5 < cityCount ) {
-                    cityOffset++;
+                    cityOffset+=5;
                 }
                 drawCitySelection();
             }
-            else if ( x >= 230 && x <= 320 && y >= 110 && y <= 160 ) {
+            else if ( x >= 258 && x <= 320 && y >= 110 && y <= 160 ) {
+                if(selectedCountry=="Ukraine" && !page.regions) {
+                    cityOffset=(uaRegion/5)*5;
+                    uaRegion=-1;
+                    drawCitySelection();
+                    break;
+                }
                 currentState = COUNTRYSELECT;
                 countryOffset = 0;
                 drawCountrySelection();
             }
-            else if ( y >= 70 + 5 * 30 && y <= 70 + 6 * 30 ) {
+            else if ( x < 258 && y >= 206 && y <= 70 + 6 * 30 ) {
                 customCityInput = "";
                 currentState = CUSTOMCITYINPUT;
                 keyboardNumbers = false;
@@ -888,15 +728,18 @@ void handleTouch( int x, int y ) {
                 for ( int i = cityOffset; i < cityOffset + 5 && i < cityCount; i++ ) {
                     int idx = i - cityOffset;
                     int yPos = 70 + idx * 30;
-                    if ( y >= yPos && y <= yPos + 25 ) {
-                        selectedCity = cities[ i ];
-                        String tz;
-                        int go, doff;
-                        if ( getTimezoneForCity( selectedCountry, selectedCity, tz, go, doff ) ) {
-                            selectedTimezone = tz;
-                            gmtOffset_sec = go;
-                            daylightOffset_sec = doff;
-                            currentState = LOCATIONCONFIRM;
+                    if ( x < 258 && y >= yPos-14 && y < yPos+16 ) {
+                        if(page.regions) {
+                            uaRegion=i;
+                            cityOffset=0;
+                            drawCitySelection();
+                        } else {
+                            const CityEntry &entry=page.entries[i];
+                            selectedCity=entry.name;
+                            selectedTimezone=entry.timezone;
+                            gmtOffset_sec=entry.gmtOffset;
+                            daylightOffset_sec=entry.dstOffset;
+                            currentState=LOCATIONCONFIRM;
                             drawLocationConfirm();
                         }
                         break;
@@ -914,7 +757,6 @@ void handleTouch( int x, int y ) {
             }
             else if ( x >= 155 && x <= 260 && y >= 205 && y <= 235 ) {
                 currentState = CITYSELECT;
-                cityOffset = 0;
                 drawCitySelection();
             }
             break;
@@ -1094,6 +936,7 @@ void handleTouch( int x, int y ) {
         case COUNTRYLOOKUPCONFIRM: {
             if ( x >= 40 && x <= 145 && y >= 205 && y <= 235 ) {
                 selectedCountry = lookupCountry;
+                uaRegion = -1;
                 currentState = CITYSELECT;
                 cityOffset = 0;
                 drawCitySelection();
@@ -1144,10 +987,11 @@ void handleTouch( int x, int y ) {
                 }
                 else {
                     // CHECK NOW
-                    tft.fillScreen( TFT_BLACK );
+                    clearCanvas( TFT_BLACK );
                     tft.setTextColor( TFT_WHITE );
                     tft.setTextDatum( MC_DATUM );
                     tft.drawString( "CHECKING...", 160, 100, 2 );
+                    presentDisplay();
 
                     checkForUpdate();
 
@@ -1169,7 +1013,7 @@ void handleTouch( int x, int y ) {
                 prefs.putInt( "themeMode", themeMode );
                 prefs.putBool( "theme", isWhiteTheme );
                 prefs.end();
-                tft.fillScreen( getBgColor() );
+                clearCanvas( getBgColor() );
                 drawGraphicsScreen();
                 delay( TOUCH_DEBOUNCE_MS );
                 break;
@@ -1181,7 +1025,7 @@ void handleTouch( int x, int y ) {
                 prefs.putInt( "themeMode", themeMode );
                 prefs.putBool( "theme", isWhiteTheme );
                 prefs.end();
-                tft.fillScreen( getBgColor() );
+                clearCanvas( getBgColor() );
                 drawGraphicsScreen();
                 delay( TOUCH_DEBOUNCE_MS );
                 break;
@@ -1225,10 +1069,10 @@ void handleTouch( int x, int y ) {
                     log_d( "[INVERT] Written: %u bytes, readback: %s, match: %d", ( unsigned )written, readBack ? "TRUE" : "FALSE", readBack == invertColors );
                 }
 
-                // ILI9341 (CYD1): invertColors directly controls inversion.
-                // invertColors=false → tft.invertDisplay(false) = normal display
-                // invertColors=true  → tft.invertDisplay(true)  = inverted display
-                tft.invertDisplay( invertColors );
+                // Apply the same inversion setting as startup.
+                // invertColors=false → panel.invertDisplay(false) = normal display
+                // invertColors=true  → panel.invertDisplay(true)  = inverted display
+                panel.invertDisplay( invertColors );
                 log_d( "[INVERT] Display SW inverted: %s", invertColors ? "TRUE" : "FALSE" );
 
                 drawGraphicsScreen();
@@ -1297,8 +1141,8 @@ void handleTouch( int x, int y ) {
                     touchYMax = prefs.getInt( "calYMax", 3900 );
                 }
                 prefs.end();
-                tft.setRotation( displayFlipped ? 3 : 1 );
-                tft.fillScreen( getBgColor() );
+                panel.setRotation( displayFlipped ? 3 : 1 );
+                clearCanvas( getBgColor() );
                 drawGraphicsScreen();
                 delay( TOUCH_DEBOUNCE_MS );
                 break;
