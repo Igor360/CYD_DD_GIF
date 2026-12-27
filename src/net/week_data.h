@@ -1,6 +1,7 @@
 #pragma once
 #include <ArduinoJson.h>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <stdint.h>
 struct HourConditions {
@@ -22,8 +23,21 @@ struct WeatherDay {
 struct WeatherWeek {
     WeatherDay days[7];
     bool ready;
+    HourConditions now;
+    float rainMm,pressureHpa;
+    int nowHour,nowMinute;
     bool load(JsonVariantConst root){
         ready=false;
+        auto current=root["current"];
+        now={-1,255,-1,NAN,NAN};
+        now.code=current["weather_code"] | -1;
+        now.daylight=current["is_day"] | -1;
+        int humidity=current["relative_humidity_2m"] | -1;
+        if(humidity>=0 && humidity<=100)now.humidity=humidity;
+        now.feels=current["apparent_temperature"] | float(NAN);
+        now.wind=current["wind_speed_10m"] | float(NAN);
+        rainMm=current["rain"] | float(NAN);
+        pressureHpa=current["pressure_msl"] | float(NAN);
         auto daily=root["daily"], hourly=root["hourly"];
         for(int d=0;d<7;d++){
             WeatherDay &day=days[d];
@@ -42,6 +56,15 @@ struct WeatherWeek {
             day.high=daily["temperature_2m_max"][d].as<float>();
             day.code=daily["weather_code"][d].as<int>();
             memset(day.available,0,sizeof day.available);
+        }
+        // The API supplies local time for the forecast city.
+        nowHour=nowMinute=-1;
+        const char *time=current["time"].as<const char*>();
+        int h,m;
+        if(time && !strncmp(time,days[0].date,10) &&
+           sscanf(time+10,"T%2d:%2d",&h,&m)==2 && h>=0 && h<24 && m>=0 && m<60){
+            nowHour=h;
+            nowMinute=m;
         }
         int index=0;
         for(JsonVariantConst timestamp:hourly["time"].as<JsonArrayConst>()){

@@ -23,11 +23,16 @@ const Page pages[]={
         {"City name","Open the animation clock"},
         {"Animation","Cycle through clips"},
         {"Date below time","Show just time and date"},
-        {"Time","Return to the dashboard"}}},
+        {"Date clock","Top: weather, then Matrix"}}},
+    {"Forecast shortcuts",{
+        {"Wind / humidity","Show forecast or animation"},
+        {"Forecast date","Open hourly graph"},
+        {"Moon phase","View today and next 6 days"},
+        {"Back","Leave the Moon page"}}},
     {"Weather",{
         {"Temperature","Open the weekly forecast"},
-        {"Day row","View the hourly graph"},
-        {"Graph","Select an hour"},
+        {"Graph tabs","Temp, humidity, rain, wind"},
+        {"Now","Open current conditions"},
         {"Details","See wind, humidity and more"}}},
     {"Calendar",{
         {"Date / week","Open the month"},

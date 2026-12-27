@@ -7,7 +7,7 @@ A "desk ornament" using the infamous Cheap Yellow Display to show time, date, mo
 
 ## Supported display
 
-Version **3.0.3** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
+Version **3.0.4** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
 
 The project uses TFT_eSPI with `ST7789_DRIVER`, RGB color order and a 20 MHz HSPI display clock. The native panel size is 240 × 320 pixels. The firmware rotates it to **320 × 240 landscape**. Keep the native width and height in [include/User_Setup.h](include/User_Setup.h). PlatformIO loads this file for both the firmware and TFT_eSPI.
 
@@ -111,6 +111,10 @@ It has been completely refactored for maintainability and ease of feature additi
 ---
 
 # Release Notes
+
+## v3.0.4
+
+Adds dashboard forecast shortcuts and a Moon phase page. OTA URLs are empty by default. Version checks are skipped until a URL is configured.
 
 ## v3.0.3
 
@@ -264,7 +268,23 @@ From the dashboard tap the date, then Notes. Tap the checkbox to toggle completi
 
 ### Clock and date only
 
-Tap the city area and then the date in the animation screen. The centered display follows the analog or digital setting. Tap anywhere to return to the dashboard.
+Tap the city area and then the date in the animation screen. The centered display follows the analog or digital setting. Tap the upper half of the date clock to cycle through the three weather clocks and the Matrix clock. Tap the lower half to return to the dashboard. Tapping a visible event hides it first.
+
+### Weather clocks
+ 
+![Three weather clocks with example readings](doc/images/weather-clocks.png)
+
+1. **Temperature range** shows seconds, day/month/year, current temperature and the forecast high and low for today.
+2. **Climate** shows a large clock, weekday and date, temperature and relative humidity.
+3. **Weather console** shows conditions, temperature, humidity, feels-like temperature, wind speed, current rain in mm, pressure, weather observation time and the device IP when connected.
+
+The faces use the configured 12/24-hour format and weather units. Dashes indicate missing readings. Tap the top of the console to open the Matrix clock.
+
+### Matrix clock
+ 
+![Matrix clock simulation](doc/images/matrix-clock.gif)
+
+Green characters fall around a large pixel clock and date. The 60 ticks below the date track the seconds. The animation runs locally without a GIF or network connection. Tap the screen to return to the dashboard. A visible calendar banner can be dismissed separately.
 
 ### Emoji previews
 
@@ -272,7 +292,7 @@ Reload the web page after flashing. Edit and save older notes once to generate c
 
 ### Scrolling and Ukrainian flags
 
-Swipe vertically on the list or tap Up and Down to move through entries. Six rows fit on the display. The bottom range shows the visible rows and total. Tap the checkbox to toggle the task. The web list scrolls independently.
+Swipe vertically on the list or tap Up and Down to move through entries. Five rows fit on the display, with larger checkboxes and a divider between notes. The bottom range shows the visible rows and total. Tap the checkbox to toggle the task. The web list scrolls independently.
 
 The small flag in the Notes header previews the panel color order. Tap it if the top stripe is red. Choose blue above yellow. This setting persists and only affects Ukrainian flag tiles. Existing two-band previews are recognized automatically. For older monochrome notes reload the web UI and save the note again with 🇺🇦 among the first four emoji.
 
@@ -300,4 +320,6 @@ On the digital dashboard, today's events rotate above the time, below the Wi-Fi 
 
 ### Comparing current weather and daily forecasts
 
-The dashboard temperature and the **Now** line at the bottom of the week screen show the same current reading. The first dated row summarizes the whole day, including its forecast low and high. Its weather icon may differ from current conditions. The dashboard's compact forecast uses the next two dates from that same weekly list. Tap the wind or humidity area to switch between the animation and compact forecast.
+The dashboard temperature and the **Now** line at the bottom of the week screen show the same current reading. Tap **Now** to open current conditions, then **Week** to return or **Graph** to inspect the hourly forecast. The first dated row summarizes the whole day, including its forecast low and high. Its weather icon may differ from current conditions. The dashboard's compact forecast uses the next two dates from that same weekly list. Tap the wind or humidity area to switch between the animation and compact forecast.
+ 
+Tap either forecast date on the main clock to open its hourly graph. Tap **Temp**, **Humidity**, **Precip.** or **Wind** to change the chart. Tap a point to see all four readings for that hour. The Wind chart shows hourly speed in km/h or mph and the highest forecast speed with its first occurrence. On the temperature, humidity and wind charts, the bars show the hourly chance of precipitation on the right-hand 0–100% scale. Tap **Precip. bars** to hide or restore them. The line uses the left scale. Tap **Details** for more conditions. Tap **Moon Phase** below the two dates to see today’s Moon and the next six days. The phase, illumination and lunar age are offline estimates for the displayed date using a mean lunar cycle. Tap **Back** to return to the clock.

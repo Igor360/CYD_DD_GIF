@@ -84,6 +84,10 @@ bool isNewerVersion( String currentVer, String newVer ) {
 // ============================================================
 
 void checkForUpdate() {
+    if (!VERSION_CHECK_URL || !*VERSION_CHECK_URL) {
+        lastVersionCheck = millis();
+        return;
+    }
     if ( WiFi.status() != WL_CONNECTED ) {
         log_w( "[OTA] WiFi not connected" );
         return;

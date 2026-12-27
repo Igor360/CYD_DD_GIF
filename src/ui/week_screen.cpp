@@ -11,8 +11,15 @@ extern String weatherCity;
 extern int weatherCode;
 extern float currentTemp;
 namespace {
-bool details=false;
+constexpr int nowLeft=70;
+bool details=false,showingNow=false;
+enum class Metric { Temperature, Humidity, Precipitation, Wind };
+Metric metric=Metric::Temperature;
+bool showPrecip=true;
+constexpr int chartStart=44, hourStep=10;
+int hourX(int h){return chartStart+h*hourStep;}
 int selected=-1,hour=12;
+int displayWind(float speed){return int(lroundf(speed*(weatherUnitMph?0.621371f:1.f)));}
 int displayTemperature(float c){return ForecastArt::temperature(c,weatherUnitF);}
 void draw(){
     const uint16_t bg=getBgColor(),fg=getTextColor();
@@ -48,21 +55,26 @@ void draw(){
         }
         tft.drawFastHLine(6,201,308,grid);
         label("Back",35,220,accent);
-        ForecastArt::icon(weatherCode,false,78,210,1,bg,light);
+        tft.drawRoundRect(nowLeft,204,246,33,6,accent);
+        ForecastArt::icon(weatherCode,weekly.now.daylight==0,78,210,1,bg,light);
         String nowText=String("Now  ")+displayTemperature(currentTemp)+" "+unit+"  "+ForecastArt::brief(weatherCode);
-        label(nowText,204,220,accent);
+        label(nowText,197,220,accent);
+        label(">",303,220,accent);
         return;
     }
     auto &d=weekly.days[selected];
-    const auto &info=d.detail[hour];
+    const auto &info=showingNow?weekly.now:d.detail[hour];
     if(details){
         char stamp[28];
-        snprintf(stamp,sizeof stamp,"%s    %02d:00",d.date,hour);
+        if(showingNow && weekly.nowHour>=0)
+            snprintf(stamp,sizeof stamp,"Now   %s   %02d:%02d",d.date,hour,weekly.nowMinute);
+        else if(showingNow)strcpy(stamp,"Now");
+        else snprintf(stamp,sizeof stamp,"%s    %02d:00",d.date,hour);
         label(stamp,160,14,fg);
         tft.drawFastHLine(9,28,302,grid);
         ForecastArt::icon(info.code,info.daylight==0,17,34,4,bg,light);
         tft.setTextColor(accent,bg);
-        String value=d.available[hour]?String(displayTemperature(d.temp[hour]))+" "+unit:String("--");
+        String value=(showingNow||d.available[hour])?String(displayTemperature(showingNow?currentTemp:d.temp[hour]))+" "+unit:String("--");
         tft.drawString(value,205,52,4);
         label(ForecastArt::description(info.code),205,78,fg);
         char buf[40];
@@ -71,15 +83,20 @@ void draw(){
         label(buf,205,100,accent);
         tft.drawFastHLine(9,115,302,grid);
         tft.drawFastVLine(107,121,45,grid);tft.drawFastVLine(212,121,45,grid);
-        label("Precip.",53,130,blue);label("Humidity",160,130,blue);label("Wind",266,130,blue);
-        label(d.available[hour]&&d.rain[hour]<=100?String(int(d.rain[hour]))+"%":String("--"),53,153,fg);
+        label(showingNow?"Hour precip.":"Precip.",53,130,blue);label("Humidity",160,130,blue);label("Wind",266,130,blue);
+        label((!showingNow||weekly.nowHour>=0)&&d.available[hour]&&d.rain[hour]<=100?String(int(d.rain[hour]))+"%":String("--"),53,153,fg);
         label(info.humidity<=100?String(int(info.humidity))+"%":String("--"),160,153,fg);
-        if(isfinite(info.wind))snprintf(buf,sizeof buf,"%d %s",int(lroundf(info.wind*(weatherUnitMph?0.621371f:1.f))),weatherUnitMph?"mph":"km/h");
+        if(isfinite(info.wind))snprintf(buf,sizeof buf,"%d %s",displayWind(info.wind),weatherUnitMph?"mph":"km/h");
         else strcpy(buf,"--");
         label(buf,266,153,fg);
         label(String("Sunrise ")+d.sunrise,80,185,accent);
         label(String("Sunset ")+d.sunset,240,185,accent);
         tft.drawFastHLine(8,201,304,grid);
+        if(showingNow){
+            label("Week",80,221,fg);
+            label("Graph",240,221,accent);
+            return;
+        }
         label("Graph",52,221,fg);
         label("-1 hour",160,221,selected||hour?accent:grid);
         label("+1 hour",268,221,selected<6||hour<23?accent:grid);
@@ -87,35 +104,113 @@ void draw(){
     }
     label(d.date,54,14,fg);
     ForecastArt::icon(d.code,false,112,4,1,bg,light);
-    label(ForecastArt::brief(d.code),170,14,accent);
-    label(String(displayTemperature(d.low))+" / "+displayTemperature(d.high)+" "+unit,261,14,fg);
-    int lo=displayTemperature(d.low),hi=displayTemperature(d.high);
-    for(int h=0;h<24;h++)if(d.available[h]){
-        int v=displayTemperature(d.temp[h]);if(v<lo)lo=v;if(v>hi)hi=v;
+    const bool wind=metric==Metric::Wind;
+    const char *speedUnit=weatherUnitMph?"mph":"km/h";
+    float peak=-1;
+    int peakHour=-1;
+    if(wind){
+        for(int h=0;h<24;++h){
+            float speed=d.detail[h].wind;
+            if(d.available[h] && isfinite(speed) && speed>=0 && speed>peak){
+                peak=speed;
+                peakHour=h;
+            }
+        }
+        char summary[40]="Peak wind unavailable";
+        if(peakHour>=0)snprintf(summary,sizeof summary,"Peak %d %s at %02d:00",displayWind(peak),speedUnit,peakHour);
+        label(summary,226,14,fg);
+    }else{
+        label(ForecastArt::brief(d.code),170,14,accent);
+        label(String(displayTemperature(d.low))+" / "+displayTemperature(d.high)+" "+unit,261,14,fg);
     }
-    if(lo==hi){--lo;++hi;}
+    const bool temperature=metric==Metric::Temperature;
+    const bool overlay=showPrecip && metric!=Metric::Precipitation;
+    const uint16_t colors[]={accent,blue,uint16_t(light?0x780e:0xfcbf),uint16_t(light?0x9200:0xff46)};
+    const char *names[]={"Temp","Humidity","Precip.","Wind"};
+    const int active=static_cast<int>(metric);
+    const uint16_t ink=colors[active];
+    auto reading=[&](int h,Metric kind)->int{
+        if(!d.available[h])return -1000;
+        if(kind==Metric::Temperature)return displayTemperature(d.temp[h]);
+        if(kind==Metric::Wind){
+            float speed=d.detail[h].wind;
+            return isfinite(speed)&&speed>=0?displayWind(speed):-1000;
+        }
+        int value=kind==Metric::Humidity?d.detail[h].humidity:d.rain[h];
+        return value<=100?value:-1000;
+    };
+    for(int i=0;i<4;++i){
+        int left=i*80+2,center=left+38;
+        tft.drawRoundRect(left,27,76,43,5,i==active?ink:grid);
+        label(names[i],center,38,i==active?ink:fg);
+        int value=reading(hour,static_cast<Metric>(i));
+        String valueText="--";
+        if(value!=-1000){
+            valueText=String(value);
+            if(i==0)valueText+=String(" ")+unit;
+            else if(i==static_cast<int>(Metric::Wind))valueText+=String(" ")+speedUnit;
+            else valueText+="%";
+        }
+        label(valueText,center,56,colors[i]);
+        if(i==active)tft.fillRect(left+8,67,60,3,ink);
+    }
+    int lo=0,hi=100;
+    if(wind){
+        // Round up to a multiple of ten, including for a calm day.
+        hi=peak>0?((displayWind(peak)+9)/10)*10:10;
+        if(hi<10)hi=10;
+    }else if(temperature){
+        lo=displayTemperature(d.low);hi=displayTemperature(d.high);
+        for(int h=0;h<24;h++)if(d.available[h]){
+            int v=displayTemperature(d.temp[h]);if(v<lo)lo=v;if(v>hi)hi=v;
+        }
+        if(lo==hi){--lo;++hi;}
+        if((hi-lo)%2)++hi;
+    }
     for(int i=0;i<3;i++){
-        int y=44+i*52;
-        tft.drawFastHLine(38,y,272,grid);
-        label(String(hi-(hi-lo)*i/2),17,y,fg);
+        int y=82+i*31;
+        tft.drawFastHLine(40,y,240,grid);
+        if(overlay)label(String(100-i*50)+"%",300,y,colors[2]);
+        label(String(hi-(hi-lo)*i/2)+((temperature||wind)?"":"%"),19,y,fg);
     }
     int prev=-1;
-    tft.drawFastVLine(44+hour*11,36,113,grid);
+    bool any=false;
+    // Draw probability first so the selected line stays visible.
+    if(overlay){
+        for(int h=0;h<24;++h){
+            int probability=reading(h,Metric::Precipitation);
+            if(probability<=0)continue;
+            int height=(probability*62+50)/100;
+            tft.fillRect(hourX(h)-2,145-height,5,height,colors[2]);
+        }
+    }
+    tft.drawFastVLine(hourX(hour),76,75,fg);
     for(int h=0;h<24;h++){
-        int x=44+11*h;
-        if(h%6==0 || h==23)label(String(h),x,161,fg);
-        if(!d.available[h]){prev=-1;continue;}
-        int y=148-(displayTemperature(d.temp[h])-lo)*104/(hi-lo);
-        if(d.rain[h]>=3 && d.rain[h]<=100)tft.fillRect(x-3,148-d.rain[h]*36/100,7,d.rain[h]*36/100,blue);
-        if(prev>=0)tft.drawLine(x-11,prev,x,y,accent);
-        tft.fillCircle(x,y,h==hour?4:2,h==hour?fg:accent);
+        int x=hourX(h);
+        if(h%6==0 || h==23)label(String(h),x,160,fg);
+        int v=reading(h,metric);
+        if(v==-1000){prev=-1;continue;}
+        any=true;
+        int y=144-(v-lo)*62/(hi-lo);
+        if(metric==Metric::Precipitation){
+            tft.fillRect(x-3,y,7,145-y,ink);
+        }else{
+            if(prev>=0)tft.drawLine(x-hourStep,prev,x,y,ink);
+            tft.fillCircle(x,y,2,ink);
+        }
+        if(h==hour)tft.fillCircle(x,y,4,fg);
         prev=y;
     }
+    if(!any)label("Hourly data unavailable",170,113,fg);
     char time[10];snprintf(time,sizeof time,"%02d:00",hour);
     label(time,31,185,fg);
     ForecastArt::icon(info.code,info.daylight==0,61,175,1,bg,light);
-    label(d.available[hour]?String(displayTemperature(d.temp[hour]))+" "+unit:String("--"),114,185,accent);
-    label(d.available[hour]&&d.rain[hour]<=100?String(int(d.rain[hour]))+"%":String("--"),179,185,blue);
+    if(metric==Metric::Precipitation){
+        label(ForecastArt::brief(info.code),143,185,fg);
+    }else{
+        tft.drawRoundRect(87,172,121,27,6,overlay?colors[2]:grid);
+        label(overlay?"Precip. bars: on":"Precip. bars: off",147,185,overlay?colors[2]:fg);
+    }
     tft.drawRoundRect(213,172,101,27,6,accent);
     label("Details >",263,185,accent);
     tft.drawFastHLine(8,201,304,grid);
@@ -123,13 +218,23 @@ void draw(){
     label("Next",268,221,selected<6?accent:grid);
 }
 }
-void openWeek(){details=false;selected=-1;draw();}
+void openWeek(int day){metric=Metric::Temperature;showingNow=details=false;selected=(day>=0&&day<7)?day:-1;hour=12;draw();}
 bool touchWeek(int x,int y){
     if(!weekly.ready || !initialWeatherFetched)return true;
     if(selected<0){
-        if(y>=201)return true;
-        if(y<26)return false;
-        selected=(y-26)/25;hour=12;
+        if(y>=201){
+            if(x<nowLeft)return true;
+            selected=0;
+            hour=weekly.nowHour>=0?weekly.nowHour:12;
+            showingNow=details=true;
+        }else{
+            if(y<26)return false;
+            selected=(y-26)/25;hour=12;
+        }
+    }else if(showingNow){
+        if(y<201)return false;
+        showingNow=details=false;
+        if(x<160)selected=-1;
     }else if(details){
         if(y<201)return false;
         if(x<106)details=false;
@@ -141,9 +246,13 @@ bool touchWeek(int x,int y){
         if(x<106)selected=-1;
         else if(x<213){if(selected>0)--selected;}
         else if(selected<6)++selected;
-    }else if(y>=172){details=true;
-    }else if(y>=32){
-        hour=x<44?0:(x-44+5)/11;
+    }else if(y>=172){
+        if(metric!=Metric::Precipitation && x>=85 && x<211)showPrecip=!showPrecip;
+        else details=true;
+    }else if(y>=25 && y<73){
+        metric=static_cast<Metric>(x/80);
+    }else if(y>=73){
+        hour=x<chartStart?0:(x-chartStart+hourStep/2)/hourStep;
         if(hour>23)hour=23;
     }
     draw();return false;

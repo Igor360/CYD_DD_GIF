@@ -24,7 +24,7 @@ struct VisibleNote { int slot; uint32_t version; };
 VisibleNote openRow{};
 int page=0,pages=1;
 VisibleNote visible[Notes::capacity];
-constexpr int pageRows=6;
+constexpr int pageRows=NoteList::rows;
 int rowCount=0,offset=0,total=0;
 bool flagPattern(const Notes::Icon &icon){
     // Match the two solid bands in stored Ukrainian flag previews.
@@ -175,44 +175,50 @@ void drawCalendar(){
             if(item.version)visible[total++]={i,item.version};
         }
         if(offset>total-pageRows)offset=total>pageRows?total-pageRows:0;
-        int y=44;
+        constexpr int textX=NoteList::textX;
         for(int i=offset;i<total && rowCount<pageRows;i++){
             if(!Notes::read(visible[i].slot,item)){failed=true;break;}
+            const int top=NoteList::top+rowCount*NoteList::rowHeight;
+            const int y=top+7;
+            if(rowCount)tft.fillRect(6,top-2,297,2,muted);
             ++rowCount;
-            tft.drawRoundRect(10,y,16,16,4,accent);
+            const int boxY=top+2;
+            tft.fillRoundRect(9,boxY,NoteList::boxSize,NoteList::boxSize,5,accent);
             if(item.done){
-                tft.drawLine(13,y+8,17,y+12,accent);
-                tft.drawLine(17,y+12,23,y+4,accent);
+                for(int dy=-1;dy<=1;++dy){
+                    tft.drawLine(14,boxY+12+dy,20,boxY+18+dy,bg);
+                    tft.drawLine(20,boxY+18+dy,30,boxY+7+dy,bg);
+                }
+            }else{
+                tft.fillRoundRect(11,boxY+2,NoteList::boxSize-4,NoteList::boxSize-4,3,bg);
             }
             int inkWidth=0;
             for(int bitIndex=0;bitIndex<4096;bitIndex++){
                 if(!(item.pixels[bitIndex/8]&(128>>(bitIndex%8))))continue;
                 int col=bitIndex%256;
-                tft.drawPixel(36+col,y+bitIndex/256,item.done?muted:fg);
+                tft.drawPixel(textX+col,y+bitIndex/256,item.done?muted:fg);
                 if(col>=inkWidth)inkWidth=col+1;
             }
             for(int k=0;k<item.count;k++){
                 const auto &icon=item.icons[k];
                 if(icon.x>240)continue;
                 if(flagPattern(icon)){
-                    drawFlag(36+icon.x,y+2,16,6,swap);
+                    drawFlag(textX+icon.x,y+2,16,6,swap);
                     if(icon.x+16>inkWidth)inkWidth=icon.x+16;
                     continue;
                 }
                 for(int j=0;j<256;j++){
                     int index=(icon.packed[j/2]>>(j%2?0:4))&15;
-                    if(index)tft.drawPixel(36+icon.x+j%16,y+j/16,colors[index]);
+                    if(index)tft.drawPixel(textX+icon.x+j%16,y+j/16,colors[index]);
                 }
                 if(icon.x+16>inkWidth)inkWidth=icon.x+16;
             }
-            if(item.done && inkWidth)tft.drawFastHLine(35,y+8,inkWidth+2,fg);
-            tft.drawFastHLine(10,y+20,300,muted);
-            y+=26;
+            if(item.done && inkWidth)tft.drawFastHLine(textX-1,y+8,inkWidth+2,fg);
         }
-        if(failed || y==44)tft.drawString(failed?"Notes unavailable":"Add notes in the web UI",160,110,2);
+        if(failed || !rowCount)tft.drawString(failed?"Notes unavailable":"Add notes in the web UI",160,110,2);
         if(total>pageRows){
-            tft.fillRect(308,39,4,156,muted);
-            tft.fillRect(308,39+156*offset/total,4,156*pageRows/total,accent);
+            tft.fillRect(308,NoteList::top,4,NoteList::height,muted);
+            tft.fillRect(308,NoteList::top+NoteList::height*offset/total,4,NoteList::height*pageRows/total,accent);
         }
         char range[24];
         snprintf(range,sizeof range,"%d-%d/%d",total?offset+1:0,offset+rowCount,total);
@@ -364,9 +370,9 @@ bool calendarBack(int x,int y){
             if(!Notes::toggleFlag())noteError="Color setting not saved";
             drawCalendar();
         }
-        else if(y>=39 && y<39+26*rowCount){
-            const VisibleNote row=visible[offset+(y-39)/26];
-            if(x>=36){openRow=row;mode=Reader;page=0;drawCalendar();return false;}
+        else if(NoteList::rowAt(y)>=0 && NoteList::rowAt(y)<rowCount){
+            const VisibleNote row=visible[offset+NoteList::rowAt(y)];
+            if(x>=NoteList::textX){openRow=row;mode=Reader;page=0;drawCalendar();return false;}
             Notes::Item item{};
             if(!Notes::read(row.slot,item))noteError="Cannot read note";
             else if(item.version!=row.version)noteError="List changed. Tap again.";

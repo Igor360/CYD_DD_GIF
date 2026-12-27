@@ -24,8 +24,18 @@ int main(){
  doc["hourly"]["relative_humidity_2m"][0]=88;
  doc["hourly"]["apparent_temperature"][0]=-8.5;
  doc["hourly"]["wind_speed_10m"][0]=18;
+ doc["current"]["time"]="2026-12-20T18:45";
+ doc["current"]["rain"]=0.3;
+ doc["current"]["pressure_msl"]=1010;
+ doc["current"]["weather_code"]=61;
+ doc["current"]["apparent_temperature"]=-3.5;
  WeatherWeek week{};
  assert(week.load(doc.as<JsonVariantConst>()));
+ assert(std::abs(week.rainMm-0.3f)<0.001f&&week.pressureHpa==1010);
+ assert(week.nowHour==18&&week.nowMinute==45&&week.now.code==61&&week.now.feels==-3.5);
+ doc.remove("current");
+ assert(week.load(doc.as<JsonVariantConst>())&&week.nowHour==-1&&week.now.code==-1);
+ assert(std::isnan(week.rainMm)&&std::isnan(week.pressureHpa));
  const auto &first=week.days[0];
  assert(!strcmp(first.sunrise,"07:51")&&!strcmp(first.sunset,"16:04"));
  const auto &h=first.detail[0];

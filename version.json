@@ -1,7 +1,7 @@
 {
-  "version": "3.0.3",
+  "version": "3.0.4",
   "download_url": "",
-  "changelog": "Fix weather display, upd coordinates list",
+  "changelog": "Adds dashboard forecast shortcuts and a Moon phase page. Clears OTA URLs.",
   "min_version": "2.0.0",
   "force_update": false
 }

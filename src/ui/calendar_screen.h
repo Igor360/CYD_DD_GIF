@@ -1,4 +1,11 @@
 #pragma once
+namespace NoteList {
+constexpr int top=39, rowHeight=32, rows=5, height=rows*rowHeight;
+constexpr int textX=44, boxSize=26;
+constexpr int rowAt(int y){
+    return y>=top && y<top+height ? (y-top)/rowHeight : -1;
+}
+}
 void openCalendar();
 bool refreshCalendar();
 bool calendarBack(int x,int y);

@@ -165,7 +165,7 @@ void fetchWeatherData() {
 
     // STEP 2: Fetch weather for these coordinates
     String weatherUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + String( lat, 4 ) + "&longitude=" + String( lon, 4 ) +
-                        "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&forecast_days=7&hourly=temperature_2m,precipitation_probability,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m,is_day&timezone=auto";
+                        "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl,apparent_temperature,is_day,rain&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&forecast_days=7&hourly=temperature_2m,precipitation_probability,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m,is_day&timezone=auto";
 
     http.setTimeout( HTTP_TIMEOUT_STANDARD );
     http.begin( weatherUrl );
@@ -182,7 +182,7 @@ void fetchWeatherData() {
             JsonDocument filter;
             filter["current"]=true;
             filter["daily"]=true;
-            for(const char *key:{"time","temperature_2m","precipitation_probability","weather_code","is_day"})
+            for(const char *key:{"time","temperature_2m","precipitation_probability","weather_code","is_day","relative_humidity_2m","wind_speed_10m"})
                 filter["hourly"][key]=true;
             error=deserializeJson(doc,payload,DeserializationOption::Filter(filter));
             if(error==DeserializationError::NoMemory){

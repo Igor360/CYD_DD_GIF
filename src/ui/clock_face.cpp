@@ -425,11 +425,7 @@ void drawWeatherSection() {
         tft.setFreeFont( NULL );
         tft.drawString( "Moon Phase:", 5, 210 );
 
-        String phaseNames[] = {"New Moon", "Waxing Crescent", "First Quarter", "Waxing Gibbous", "Full Moon", "Waning Gibbous", "Last Quarter", "Waning Crescent"};
-        if ( phase >= 0 && phase <= 7 ) {
-            tft.drawString( phaseNames[ phase ], 5, 222 );
-        }
-
+        tft.drawString(moonName(phase),5,222);
         int mx = 120;
         int my = 222;
         int r = 13;

@@ -2,6 +2,10 @@
 #include "hal/touch_input.h"
 #include "data/events.h"
 #include "ui/week_screen.h"
+#include "ui/moon_screen.h"
+#include "ui/weather_clocks.h"
+#include "ui/matrix_clock.h"
+#include "net/week_data.h"
 #include "data/notes.h"
 #include "ui/calendar_screen.h"
 #include "net/clock_web.h"
@@ -77,7 +81,7 @@ bool invertColors = false;  // NEW VARIABLE: Invert colors for CYD boards with i
 bool displayFlipped = false; // true = rotation 3 (180° flipped), false = rotation 1 (normal)
 
 // ================= OTA UPDATE GLOBALS =================
-const char *FIRMWARE_VERSION = "3.0.3";  // CURRENT VERSION
+const char *FIRMWARE_VERSION = "3.0.4";  // CURRENT VERSION
 const char *VERSION_CHECK_URL = "";
 const char *FIRMWARE_URL = "";
 
@@ -411,7 +415,7 @@ void loop() {
         if ( currentState != WIFICONFIG && currentState != KEYBOARD && currentState != SSID_INPUT && currentState != CUSTOMCITYINPUT && currentState != CUSTOMCOUNTRYINPUT &&
                 currentState != SETTINGS && currentState != WEATHERCONFIG && currentState != REGIONALCONFIG && currentState != GRAPHICSCONFIG &&
                 currentState != FIRMWARE_SETTINGS && currentState != COUNTRYSELECT && currentState != CITYSELECT && currentState != LOCATIONCONFIRM &&
-                currentState != TAP_GUIDE && currentState != WEEK_WEATHER && currentState != DATE_CLOCK && currentState != SIMPLE_CLOCK && currentState != MONTH_CALENDAR && currentState != COUNTRYLOOKUPCONFIRM && currentState != CITYLOOKUPCONFIRM ) {
+                currentState != TAP_GUIDE && currentState != MOON_SCREEN && currentState != WEEK_WEATHER && currentState != DATE_CLOCK && currentState != SIMPLE_CLOCK && currentState != MONTH_CALENDAR && currentState != COUNTRYLOOKUPCONFIRM && currentState != CITYLOOKUPCONFIRM ) {
             currentState = CLOCK;
         }
 
@@ -425,6 +429,7 @@ void loop() {
 
     static bool inputStarted=false;
     if(!inputStarted){TouchInput::begin();inputStarted=true;}
+    static int clockFaceIndex=0;
     static bool preferGif=true, runningGif=false;
     clockWebPoll();
     static bool agendaLoaded=false;
@@ -445,11 +450,11 @@ void loop() {
     if(tracking && touch.kind==TouchInput::Move){
         int y=map(touch.y,touchYMin,touchYMax,0,SCREEN_HEIGHT);
         y=constrain(y,0,SCREEN_HEIGHT-1);
-        if(abs(startY-y)>13)dragged=true;
-        int steps=(anchor-y)/26;
+        if(abs(startY-y)>NoteList::rowHeight/2)dragged=true;
+        int steps=(anchor-y)/NoteList::rowHeight;
         if(steps){
             scrollNotes(steps);
-            anchor-=steps*26;
+            anchor-=steps*NoteList::rowHeight;
             repaint=true;
         }
         lastTouchTime=millis();
@@ -479,13 +484,15 @@ void loop() {
         }else if(currentState==SETTINGS && TapGuide::hit(x,y)){
             currentState=TAP_GUIDE;
             TapGuide::open();
+        }else if(currentState==MOON_SCREEN){
+            if(y>=200){currentState=CLOCK;lastSec=-1;}
         }else if(currentState==WEEK_WEATHER){
             if(touchWeek(x,y)){currentState=CLOCK;lastSec=-1;}
         }else if(currentState==CLOCK && x<ClockGif::width && y<66){
             if(runningGif){stopGif();runningGif=false;}
             currentState=WEEK_WEATHER;
             openWeek();
-        }else if(currentState==MONTH_CALENDAR && notesVisible() && y>=39 && y<195){
+        }else if(currentState==MONTH_CALENDAR && notesVisible() && NoteList::rowAt(y)>=0){
             repaint=false;
             startX=x;startY=anchor=y;
             tracking=true;
@@ -498,14 +505,25 @@ void loop() {
                 nextGif();
             }else{
                 if(currentState==CLOCK)currentState=SIMPLE_CLOCK;
-                else if(currentState==SIMPLE_CLOCK && x>=155 && y>=160)currentState=DATE_CLOCK;
+                else if(currentState==SIMPLE_CLOCK && x>=155 && y>=160){
+                    currentState=DATE_CLOCK;
+                    clockFaceIndex=0;
+                }else if(currentState==DATE_CLOCK && y<120 && clockFaceIndex<MatrixClock::face){
+                    ++clockFaceIndex;
+                }
                 else currentState=CLOCK;
                 lastSec=-1;
                 forceClockRedraw=true;
                 clearCanvas(getBgColor());
             }
         } else if(currentState==CLOCK && x<ClockGif::width) {
-            if(y>=ClockGif::top && preferGif) {
+            if(!preferGif && initialWeatherFetched && y>=200){
+                currentState=MOON_SCREEN;
+                drawMoonScreen();
+            }else if(!preferGif && initialWeatherFetched && weekly.ready && y>=ClockGif::top){
+                currentState=WEEK_WEATHER;
+                openWeek(y<159?1:2);
+            }else if(y>=ClockGif::top && preferGif) {
                 nextGif();
                 runningGif=false;
             } else {
@@ -532,11 +550,26 @@ void loop() {
     if(dateOnly){
         struct tm ti{};
         static bool compactDate=false;
+        static unsigned long lastRainFrame=0;
+        const bool matrix=clockFaceIndex==MatrixClock::face;
+        if(clockFaceIndex && !matrix && WiFi.status()==WL_CONNECTED && cityName!="" &&
+           (!lastWeatherUpdate || millis()-lastWeatherUpdate>WEATHER_UPDATE_INTERVAL)){
+            weatherCity=cityName;
+            fetchWeatherData();
+            lastWeatherUpdate=millis();
+            lastSec=-1;
+        }
         if(getLocalTime(&ti,10)){
             const bool visible=hasClockEvent(ti);
-            if(ti.tm_sec!=lastSec || visible!=compactDate){
+            const unsigned long now=millis();
+            if(ti.tm_sec!=lastSec || visible!=compactDate ||
+               (matrix && now-lastRainFrame>=MatrixClock::interval)){
                 compactDate=visible;
-                drawDateClock(ti,visible);
+                if(matrix){
+                    MatrixClock::draw(ti,visible,now);
+                    lastRainFrame=now;
+                }else if(clockFaceIndex)drawWeatherClock(clockFaceIndex,ti,visible);
+                else drawDateClock(ti,visible);
                 lastSec=ti.tm_sec;
                 repaint=true;
             }
