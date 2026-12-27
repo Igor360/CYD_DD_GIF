@@ -23,7 +23,7 @@ const Page pages[]={
         {"City name","Open the animation clock"},
         {"Animation","Cycle through clips"},
         {"Date below time","Show just time and date"},
-        {"Date clock","Top: weather, then Matrix"}}},
+        {"Date clock","Top cycles all faces"}}},
     {"Forecast shortcuts",{
         {"Wind / humidity","Show forecast or animation"},
         {"Forecast date","Open hourly graph"},

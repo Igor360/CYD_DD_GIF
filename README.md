@@ -268,7 +268,7 @@ From the dashboard tap the date, then Notes. Tap the checkbox to toggle completi
 
 ### Clock and date only
 
-Tap the city area and then the date in the animation screen. The centered display follows the analog or digital setting. Tap the upper half of the date clock to cycle through the three weather clocks and the Matrix clock. Tap the lower half to return to the dashboard. Tapping a visible event hides it first.
+Tap the city area and then the date in the animation screen. The centered display follows the analog or digital setting. Tap the upper half of the date clock to cycle through the three weather clocks, Matrix, New Year and Christmas. Tap the lower half to return to the dashboard. Tapping a visible event hides it first.
 
 ### Weather clocks
  
@@ -284,7 +284,19 @@ The faces use the configured 12/24-hour format and weather units. Dashes indicat
  
 ![Matrix clock simulation](doc/images/matrix-clock.gif)
 
-Green characters fall around a large pixel clock and date. The 60 ticks below the date track the seconds. The animation runs locally without a GIF or network connection. Tap the screen to return to the dashboard. A visible calendar banner can be dismissed separately.
+Green characters fall around a large pixel clock and date. The 60 ticks below the date track the seconds. The animation runs locally without a GIF or network connection. Tap the top for New Year or the bottom for the dashboard. A visible calendar banner can be dismissed separately.
+
+### New Year clock
+
+Tap the upper half of Matrix to see snow, gold stars and a countdown to January 1 in the configured time zone. Fireworks and a greeting appear throughout January 1. Tap the top for Christmas or the bottom to return to the dashboard. A visible event can be dismissed first.
+
+![Simulated New Year countdown](doc/images/new-year-clock.gif)
+
+### Christmas clock
+
+Tap the top of New Year to open the Christmas face. The gold ticks show elapsed seconds. Tap to return home or tap a visible event to hide it first.
+
+![Christmas clock simulation](doc/images/christmas-clock.gif)
 
 ### Emoji previews
 
