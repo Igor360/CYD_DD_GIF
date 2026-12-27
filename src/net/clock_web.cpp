@@ -301,6 +301,7 @@ void finishUpload() {
     if(esp_partition_write(part,target*slot,&r,header)!=ESP_OK || !validClip(target,r))
         return reply(500,"Could not save GIF.");
     selectClip(target,r);
+    saveGifChoice();
     reply(200,"Saved. Return to the clock to see your GIF.");
 }
 }
@@ -315,6 +316,7 @@ bool clockWebTakeClip(){bool result=clipChanged;clipChanged=false;return result;
 void clockWebPoll(){
     if(!started) {
         mountClips();
+        restoreGifChoice();
         const char *keys[]={"X-Clock-Code","Content-Type","X-Gif-Length","X-Gif-CRC"};
         web.collectHeaders(keys,4);
         web.on("/",HTTP_GET,[]{

@@ -511,7 +511,7 @@ void loop() {
                 else if(currentState==SIMPLE_CLOCK && x>=155 && y>=160){
                     currentState=DATE_CLOCK;
                     clockFaceIndex=0;
-                }else if(currentState==DATE_CLOCK && y<120 && clockFaceIndex<CalendarClock::weatherFace){
+                }else if(currentState==DATE_CLOCK && y<120 && clockFaceIndex<CalendarClock::matrixFace){
                     ++clockFaceIndex;
                 }
                 else currentState=CLOCK;
@@ -554,7 +554,8 @@ void loop() {
         struct tm ti{};
         static bool compactDate=false;
         static unsigned long lastAnimationFrame=0;
-        const bool animated=clockFaceIndex==MatrixClock::face || clockFaceIndex==NewYearClock::face || clockFaceIndex==ChristmasClock::face;
+        const bool matrixCalendar=clockFaceIndex==CalendarClock::matrixFace;
+        const bool animated=matrixCalendar || clockFaceIndex==MatrixClock::face || clockFaceIndex==NewYearClock::face || clockFaceIndex==ChristmasClock::face;
         const bool weatherCalendar=clockFaceIndex==CalendarClock::weatherFace;
         const bool needsWeather=weatherCalendar || (clockFaceIndex>0 && clockFaceIndex<MatrixClock::face);
         if(needsWeather && WiFi.status()==WL_CONNECTED && cityName!="" &&
@@ -571,7 +572,8 @@ void loop() {
                (animated && now-lastAnimationFrame>=MatrixClock::interval)){
                 compactDate=visible;
                 if(animated){
-                    if(clockFaceIndex==ChristmasClock::face)ChristmasClock::draw(ti,visible,now);
+                    if(matrixCalendar)CalendarClock::drawMatrix(ti,visible,now);
+                    else if(clockFaceIndex==ChristmasClock::face)ChristmasClock::draw(ti,visible,now);
                     else if(clockFaceIndex==NewYearClock::face)NewYearClock::draw(ti,visible,now);
                     else MatrixClock::draw(ti,visible,now);
                     lastAnimationFrame=now;

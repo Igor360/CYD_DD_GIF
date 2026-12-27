@@ -118,7 +118,7 @@ Adds dashboard forecast shortcuts and a Moon phase page. OTA URLs are empty by d
 
 ## v3.0.3
 
-The dashboard now includes 31 built-in animations. Tap the animation to cycle through them. [Twinkle Tree Black](examples/twinkle-tree-black.gif) and [Neon Drop](examples/neon-drop.gif) follow Orbit. The five [planet animations](examples/planets) follow Neon Drop. All seven are embedded in the firmware and can also be uploaded individually from the examples folder. See [GIF.md](GIF.md) for the complete playlist.
+The dashboard now includes 18 built-in animations. Tap the animation to cycle through them. The last selection survives a restart. [Twinkle Tree Black](examples/twinkle-tree-black.gif) and [Neon Drop](examples/neon-drop.gif) follow Orbit. The five [planet animations](examples/planets) follow Neon Drop. [Waving Snowman](examples/loops/waving-snowman.gif) closes the playlist. All eight are embedded in the firmware and can also be uploaded individually from the examples folder. See [GIF.md](GIF.md) for the complete playlist.
 
 ## v2.1.1 — 2026-04-11
 
@@ -268,7 +268,7 @@ From the dashboard tap the date, then Notes. Tap the checkbox to toggle completi
 
 ### Clock and date only
 
-Tap the city area and then the date in the animation screen. The centered display follows the analog or digital setting. Tap the upper half of the date clock to cycle through the three weather clocks, Matrix, New Year, Christmas, Calendar and Weather Calendar. Tap the lower half to return to the dashboard. Tapping a visible event hides it first.
+Tap the city area and then the date in the animation screen. The centered display follows the analog or digital setting. Tap the upper half of the date clock to cycle through the three weather clocks, Matrix, New Year, Christmas, Calendar, Weather Calendar and Matrix Calendar. Tap the lower half to return to the dashboard. Tapping a visible event hides it first.
 
 ### Weather clocks
  
@@ -306,9 +306,15 @@ Tap the upper half of Christmas for a pixel clock and a Monday-first monthly cal
 
 ### Weather Calendar
 
-Tap the upper half of Calendar Clock for live seconds, current temperature, conditions and relative humidity above the month grid. Tap a visible event to hide it or tap elsewhere to return home.
+Tap the upper half of Calendar Clock for live seconds, current temperature, conditions and relative humidity above the month grid. Tap the top to open Matrix Calendar or the bottom to return home.
 
 ![Weather Calendar preview](doc/images/weather-calendar.png)
+
+### Matrix Calendar
+
+Tap the upper half of Weather Calendar to see live time with seconds and a Monday-first month grid framed by falling green characters. Tap the event banner to hide it or tap elsewhere to return home.
+
+![Matrix Calendar simulation](doc/images/matrix-calendar.gif)
 
 ### Emoji previews
 

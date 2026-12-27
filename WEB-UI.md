@@ -21,7 +21,7 @@ Keep current location preserves automatic location and existing manual coordinat
 
 ## Animation
 
-Select a GIF to preview it on the page and press Upload to clock. Try examples/robot.gif. One custom GIF is visible at a time, plus all 31 built-ins. The newest saved GIF plays on the dashboard after upload and after reboot. Tap the animation to cycle through the playlist. A new upload replaces the custom entry.
+Select a GIF to preview it on the page and press Upload to clock. Try examples/robot.gif. One custom GIF is visible at a time, plus all 18 built-ins. Uploading selects the new GIF. Restarting restores the last selection. Tap the animation to cycle through the playlist. A new upload replaces the custom entry.
 
 Maximum file size is 32,752 bytes. The source canvas can be up to 320 × 240. For fastest playback export at 154 × 118, reduce the number of colors and shorten the loop. All 31 example GIFs fit the upload limit. The web copies of Matrix and Reef use fewer frames or colors. Built-in scenes are unchanged. The two alternating flash slots use a 16-byte record header, structural GIF checks and CRC. Interrupted writes leave the previous record available. Structural checks cannot guarantee every compressed frame will decode. If a GIF fails to play, upload a known good example.
 

@@ -8,6 +8,8 @@ bool tickGif(unsigned long now, bool &changed);
 void stopGif();
 void presentGif();
 void nextGif();
+void restoreGifChoice();
+void saveGifChoice();
 #include <stddef.h>
 #include <stdint.h>
 void setUploadedGif(const uint8_t *bytes,size_t length);

@@ -1,4 +1,5 @@
 #include "loops.h"
+#include "gif_choice.h"
 #include "gif_player.h"
 #include "display_output.h"
 #include "gif_asset.h"
@@ -89,9 +90,18 @@ void setUploadedGif(const uint8_t *bytes,size_t length) {
     currentClip=bytes?builtinCount:0;
 }
 
+void restoreGifChoice(){
+    currentClip=GifChoice::restore(builtinCount,uploaded.bytes!=nullptr);
+}
+
+void saveGifChoice(){
+    GifChoice::save(currentClip,builtinCount);
+}
+
 void nextGif() {
     stopGif();
     currentClip=(currentClip+1) % (builtinCount+(uploaded.bytes?1:0));
+    saveGifChoice();
 }
 
 bool startGif(bool centered) {
