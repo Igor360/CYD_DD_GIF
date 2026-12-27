@@ -268,7 +268,7 @@ From the dashboard tap the date, then Notes. Tap the checkbox to toggle completi
 
 ### Clock and date only
 
-Tap the city area and then the date in the animation screen. The centered display follows the analog or digital setting. Tap the upper half of the date clock to cycle through the three weather clocks, Matrix, New Year and Christmas. Tap the lower half to return to the dashboard. Tapping a visible event hides it first.
+Tap the city area and then the date in the animation screen. The centered display follows the analog or digital setting. Tap the upper half of the date clock to cycle through the three weather clocks, Matrix, New Year, Christmas, Calendar and Weather Calendar. Tap the lower half to return to the dashboard. Tapping a visible event hides it first.
 
 ### Weather clocks
  
@@ -294,9 +294,21 @@ Tap the upper half of Matrix to see snow, gold stars and a countdown to January 
 
 ### Christmas clock
 
-Tap the top of New Year to open the Christmas face. The gold ticks show elapsed seconds. Tap to return home or tap a visible event to hide it first.
+Tap the top of New Year to open the Christmas face. The gold ticks show elapsed seconds. Tap the top for Calendar or the bottom to return home.
 
 ![Christmas clock simulation](doc/images/christmas-clock.gif)
+
+### Calendar clock
+
+Tap the upper half of Christmas for a pixel clock and a Monday-first monthly calendar. Today is highlighted in blue. Tap the top for Weather Calendar or the bottom to return home.
+
+![Calendar clock preview](doc/images/calendar-clock.png)
+
+### Weather Calendar
+
+Tap the upper half of Calendar Clock for live seconds, current temperature, conditions and relative humidity above the month grid. Tap a visible event to hide it or tap elsewhere to return home.
+
+![Weather Calendar preview](doc/images/weather-calendar.png)
 
 ### Emoji previews
 

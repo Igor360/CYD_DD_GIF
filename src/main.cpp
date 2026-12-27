@@ -7,6 +7,7 @@
 #include "ui/matrix_clock.h"
 #include "ui/new_year_clock.h"
 #include "ui/christmas_clock.h"
+#include "ui/calendar_clock.h"
 #include "net/week_data.h"
 #include "data/notes.h"
 #include "ui/calendar_screen.h"
@@ -510,7 +511,7 @@ void loop() {
                 else if(currentState==SIMPLE_CLOCK && x>=155 && y>=160){
                     currentState=DATE_CLOCK;
                     clockFaceIndex=0;
-                }else if(currentState==DATE_CLOCK && y<120 && clockFaceIndex<ChristmasClock::face){
+                }else if(currentState==DATE_CLOCK && y<120 && clockFaceIndex<CalendarClock::weatherFace){
                     ++clockFaceIndex;
                 }
                 else currentState=CLOCK;
@@ -554,7 +555,9 @@ void loop() {
         static bool compactDate=false;
         static unsigned long lastAnimationFrame=0;
         const bool animated=clockFaceIndex==MatrixClock::face || clockFaceIndex==NewYearClock::face || clockFaceIndex==ChristmasClock::face;
-        if(clockFaceIndex && !animated && WiFi.status()==WL_CONNECTED && cityName!="" &&
+        const bool weatherCalendar=clockFaceIndex==CalendarClock::weatherFace;
+        const bool needsWeather=weatherCalendar || (clockFaceIndex>0 && clockFaceIndex<MatrixClock::face);
+        if(needsWeather && WiFi.status()==WL_CONNECTED && cityName!="" &&
            (!lastWeatherUpdate || millis()-lastWeatherUpdate>WEATHER_UPDATE_INTERVAL)){
             weatherCity=cityName;
             fetchWeatherData();
@@ -572,7 +575,8 @@ void loop() {
                     else if(clockFaceIndex==NewYearClock::face)NewYearClock::draw(ti,visible,now);
                     else MatrixClock::draw(ti,visible,now);
                     lastAnimationFrame=now;
-                }else if(clockFaceIndex)drawWeatherClock(clockFaceIndex,ti,visible);
+                }else if(clockFaceIndex==CalendarClock::face || weatherCalendar)CalendarClock::draw(ti,visible,weatherCalendar);
+                else if(clockFaceIndex)drawWeatherClock(clockFaceIndex,ti,visible);
                 else drawDateClock(ti,visible);
                 lastSec=ti.tm_sec;
                 repaint=true;
