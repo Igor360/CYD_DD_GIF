@@ -1,4 +1,5 @@
 #pragma once
+#include "weather_display.h"
 #include "display_output.h"
 #include <math.h>
 namespace ForecastArt {
@@ -17,19 +18,6 @@ inline const char *description(int c){
         case 95:return "Thunderstorm";case 96:case 99:return "Storm with hail";
         default:return "No condition data";
     }
-}
-inline const char *brief(int c){
-    if(c==0)return "Clear";
-    if(c==1)return "Fair";
-    if(c==2||c==3)return "Cloudy";
-    if(c==45||c==48)return "Fog";
-    if(c==56||c==57||c==66||c==67)return "Freezing";
-    if(c>=51&&c<=55)return "Drizzle";
-    if(c>=61&&c<=65)return "Rain";
-    if((c>=71&&c<=77)||c==85||c==86)return "Snow";
-    if(c>=80&&c<=82)return "Showers";
-    if(c>=95&&c<=99)return "Storm";
-    return "--";
 }
 // Twenty-unit icon grid, shared by the week rows and enlarged hourly scene.
 inline void icon(int c,bool night,int x,int y,int s,uint16_t bg,bool light){

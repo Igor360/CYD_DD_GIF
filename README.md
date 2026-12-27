@@ -114,7 +114,7 @@ It has been completely refactored for maintainability and ease of feature additi
 
 ## v3.0.3
 
-The dashboard now includes 26 built-in animations. Tap the animation to cycle through them. [Twinkle Tree Black](examples/twinkle-tree-black.gif) and [Neon Drop](examples/neon-drop.gif) follow Orbit. Both are embedded in the firmware and can also be uploaded individually from the examples folder. See [GIF.md](GIF.md) for the complete playlist.
+The dashboard now includes 31 built-in animations. Tap the animation to cycle through them. [Twinkle Tree Black](examples/twinkle-tree-black.gif) and [Neon Drop](examples/neon-drop.gif) follow Orbit. The five [planet animations](examples/planets) follow Neon Drop. All seven are embedded in the firmware and can also be uploaded individually from the examples folder. See [GIF.md](GIF.md) for the complete playlist.
 
 ## v2.1.1 — 2026-04-11
 
@@ -297,3 +297,7 @@ The weekly precipitation column shows the highest hourly probability for each da
 Connect to the clock's web UI using the code in Settings → Weather. In Calendar events, select the date, add an optional local start time, enter a title and choose Add event. Leave time empty for all-day entries. **Show on clock** is checked by default. Uncheck it and save to keep an event in the calendar without showing it on the dashboard. Existing events remain enabled. Tapping the banner still temporarily hides all enabled events for today. Edit or delete saved events from the same panel. The clock stores up to 12 single-date events with titles up to 80 UTF-8 bytes each. English and Ukrainian titles are supported. Old entries remain until deleted.
 
 On the digital dashboard, today's events rotate above the time, below the Wi-Fi indicator. The date remains visible below the seconds. The analog dashboard uses the date line for events. Long titles scroll. Tap the banner to hide it for the rest of the day or until restart. The event stays saved. Tap the week line to open the calendar while the banner is visible. A dot identifies dates with events. Tap the date to browse its events with Previous and Next. Tap **Show on clock** or **Hide from clock** above the navigation buttons to change the selected event’s visibility. This saves the same setting as the web checkbox. Refresh the web UI to see changes. Show on clock also restores temporarily dismissed banners for that date. Events with Show on clock enabled also appear above the animation on the animation screen and below a compact date on the clock-only screen. Tap a banner in any view to hide today’s events across all three screens. When no events are visible, the original layouts return.
+
+### Comparing current weather and daily forecasts
+
+The dashboard temperature and the **Now** line at the bottom of the week screen show the same current reading. The first dated row summarizes the whole day, including its forecast low and high. Its weather icon may differ from current conditions. The dashboard's compact forecast uses the next two dates from that same weekly list. Tap the wind or humidity area to switch between the animation and compact forecast.

@@ -1,3 +1,5 @@
+#include "forecast_art.h"
+#include "../net/week_data.h"
 #include "clock_face.h"
 #include <math.h>
 #include "theme.h"
@@ -52,9 +54,7 @@ extern bool  weatherUnitMph;
 extern bool  weatherUnitInHg;
 extern String sunriseTime;
 extern String sunsetTime;
-extern ForecastData forecast[ 2 ];
-extern String forecastDay1Name;
-extern String forecastDay2Name;
+
 extern int    moonPhaseVal;
 
 // Bitmap icons (defined in main.cpp)
@@ -339,14 +339,15 @@ void drawWeatherSection() {
     }
 
     // --- 1. Current temperature with icon ---
-    drawWeatherIconVector( weatherCode, 5, 15 );
+    const bool light=bg==TFT_WHITE || txt==TFT_BLACK;
+    ForecastArt::icon(weatherCode,false,3,12,2,bg,light);
     tft.setTextDatum( TL_DATUM );
     tft.setTextColor( txtContrast, bg );
     tft.setFreeFont( &FreeSansBold18pt7b );
 
-    float dispTemp = weatherUnitF ? ( currentTemp * 9.0 / 5.0 + 32 ) : currentTemp;
+    int dispTemp=ForecastArt::temperature(currentTemp,weatherUnitF);
     String unit = weatherUnitF ? "F" : "C";
-    String tempStr = String( ( int )dispTemp );
+    String tempStr = String(dispTemp);
     tft.drawString( tempStr, 45, 15 );
 
     int tempWidth = tft.textWidth( tempStr );
@@ -355,7 +356,7 @@ void drawWeatherSection() {
 
     tft.setFreeFont( &FreeSans9pt7b );
     tft.setTextColor( txt, bg );
-    tft.drawString( getWeatherDesc( weatherCode ), 45, 48 );
+    tft.drawString( ForecastArt::brief(weatherCode), 45, 48 );
 
     tft.setFreeFont( NULL );
     tft.setTextColor( txt, bg );
@@ -394,49 +395,24 @@ void drawWeatherSection() {
     // --- 2. Forecast ---
     tft.setTextColor( txt, bg );
     tft.setFreeFont( NULL );
-    tft.drawString( "Forecast:", 5, 128 );
-
-    drawWeatherIconVectorSmall( forecast[ 0 ].code, 8, 138 );
-    tft.setTextDatum( ML_DATUM );
-    tft.setFreeFont( NULL );
-    tft.setTextColor( txt, bg );
-    int day1x = 70;
-    int day1y = 138;
-    tft.drawString( forecastDay1Name, day1x, day1y );
-
-    tft.setTextColor( txtContrast, bg );
-    float fMin1 = weatherUnitF ? ( forecast[ 0 ].tempMin * 9.0 / 5.0 + 32 ) : forecast[ 0 ].tempMin;
-    float fMax1 = weatherUnitF ? ( forecast[ 0 ].tempMax * 9.0 / 5.0 + 32 ) : forecast[ 0 ].tempMax;
-    String tempMin1 = String( ( int )fMin1 );
-    String tempMax1 = String( ( int )fMax1 );
-    String tempRangeOnly1 = tempMin1 + "/" + tempMax1;
-    tft.drawString( tempRangeOnly1, day1x, day1y + 13 );
-    int tempWidth1 = tft.textWidth( tempRangeOnly1 );
-    int degreeX1 = day1x + tempWidth1 + 3;
-    int degreeY1 = day1y + 8;
-    drawDegreeCircle( degreeX1, degreeY1, 1, txtContrast );
-    tft.drawString( unit, degreeX1 + 4, day1y + 13 );
-
-    drawWeatherIconVectorSmall( forecast[ 1 ].code, 8, 170 );
-    tft.setTextColor( txt, bg );
-    int day2x = 70;
-    int day2y = 170;
-    tft.drawString( forecastDay2Name, day2x, day2y );
-
-    tft.setTextColor( txtContrast, bg );
-    float fMin2 = weatherUnitF ? ( forecast[ 1 ].tempMin * 9.0 / 5.0 + 32 ) : forecast[ 1 ].tempMin;
-    float fMax2 = weatherUnitF ? ( forecast[ 1 ].tempMax * 9.0 / 5.0 + 32 ) : forecast[ 1 ].tempMax;
-    String tempMin2 = String( ( int )fMin2 );
-    String tempMax2 = String( ( int )fMax2 );
-    String tempRangeOnly2 = tempMin2 + "/" + tempMax2;
-    tft.drawString( tempRangeOnly2, day2x, day2y + 13 );
-    int tempWidth2 = tft.textWidth( tempRangeOnly2 );
-    int degreeX2 = day2x + tempWidth2 + 3;
-    int degreeY2 = day2y + 8;
-    drawDegreeCircle( degreeX2, degreeY2, 1, txtContrast );
-    tft.drawString( unit, degreeX2 + 4, day2y + 13 );
-
-    tft.setTextColor( txt, bg );
+    // Use the exact same dated records, icons and rounding as the week list.
+    tft.setTextDatum(TL_DATUM);
+    if(weekly.ready){
+        for(int i=0;i<2;i++){
+            const auto &d=weekly.days[i+1];
+            int y=124+37*i;
+            ForecastArt::icon(d.code,false,6,y+6,1,bg,light);
+            tft.setTextColor(txt,bg);
+            String day=String(ForecastArt::weekday(d.date))+" "+atoi(d.date+8);
+            tft.drawString(day+"  "+ForecastArt::brief(d.code),32,y,2);
+            tft.setTextColor(txtContrast,bg);
+            String range=String(ForecastArt::temperature(d.low,weatherUnitF))+" / "+
+                         ForecastArt::temperature(d.high,weatherUnitF)+" "+unit;
+            tft.drawString(range,32,y+16,2);
+        }
+    }else tft.drawString("Forecast unavailable",5,146,1);
+    tft.setTextDatum(ML_DATUM);
+    tft.setTextColor(txt,bg);
     tft.drawFastHLine( 5, 200, 145, TFT_DARKGREY );
 
     // --- 3. Moon phase ---

@@ -25,7 +25,7 @@ static const char clockPage[] PROGMEM=R"CLOCK(<!doctype html>
 <form id="upload"><h2>Clock animation</h2><p id="info"></p>
 <div class="preview"><span id="empty">154 × 118 preview</span><img id="preview" hidden alt="Selected animation"></div>
 <label>Choose a GIF<input type="file" id="file" name="gif" required accept=".gif,image/gif"></label>
-<small>Smaller GIFs are welcome. Maximum 320 × 240 pixels. Uploads replace the previous custom GIF. All 26 built-ins stay available.</small>
+<small>Smaller GIFs are welcome. Maximum 320 × 240 pixels. Uploads replace the previous custom GIF. All 31 built-ins stay available.</small>
 <button disabled>Upload to clock</button><output></output></form>
 <form id="agenda"><h2>Calendar events</h2>
 <p>Use the clock’s local time. Leave the time blank for an all-day event.</p>

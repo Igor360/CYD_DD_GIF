@@ -8,10 +8,12 @@
 #include <time.h>
 extern bool weatherUnitMph,weatherUnitF,initialWeatherFetched;
 extern String weatherCity;
+extern int weatherCode;
+extern float currentTemp;
 namespace {
 bool details=false;
 int selected=-1,hour=12;
-int displayTemperature(float c){return int(lroundf(weatherUnitF?c*1.8f+32:c));}
+int displayTemperature(float c){return ForecastArt::temperature(c,weatherUnitF);}
 void draw(){
     const uint16_t bg=getBgColor(),fg=getTextColor();
     const bool light=bg==TFT_WHITE || fg==TFT_BLACK;
@@ -32,15 +34,11 @@ void draw(){
         while(name.length()&&tft.textWidth(name,2)>131)name.remove(name.length()-1);
         label(name,74,13,accent);label("Low",191,13,fg);label(String("High ")+unit,237,13,fg);
         label("Precip.",292,13,blue);
-        const char *days[]={"Mon","Tue","Wed","Thu","Fri","Sat","Sun"};
         for(int i=0;i<7;i++){
             auto &d=weekly.days[i];
-            int year=atoi(d.date),month=atoi(d.date+5),day=atoi(d.date+8);
-            if(month<1||month>12||day<1||day>31)continue;
-            int col=(MonthGrid::Month{year,month}.firstColumn()+day-1)%7;
             int y=38+i*25;
             tft.drawFastHLine(6,y-12,308,grid);
-            label(String(days[col])+" "+day,33,y,i?fg:accent);
+            label(String(ForecastArt::weekday(d.date))+" "+atoi(d.date+8),33,y,i?fg:accent);
             ForecastArt::icon(d.code,false,65,y-10,1,bg,light);
             label(ForecastArt::brief(d.code),126,y,fg);
             label(String(displayTemperature(d.low)),191,y,blue);label(String(displayTemperature(d.high)),237,y,accent);
@@ -48,7 +46,11 @@ void draw(){
             for(int h=0;h<24;h++)if(d.available[h]&&d.rain[h]<=100&&d.rain[h]>peak)peak=d.rain[h];
             label(peak<0?String("--"):String(peak)+"%",292,y,blue);
         }
-        label("Back",45,220,accent);label("Tap a day for hourly details",202,220,fg);
+        tft.drawFastHLine(6,201,308,grid);
+        label("Back",35,220,accent);
+        ForecastArt::icon(weatherCode,false,78,210,1,bg,light);
+        String nowText=String("Now  ")+displayTemperature(currentTemp)+" "+unit+"  "+ForecastArt::brief(weatherCode);
+        label(nowText,204,220,accent);
         return;
     }
     auto &d=weekly.days[selected];

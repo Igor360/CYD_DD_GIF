@@ -2,7 +2,9 @@
 
 Regional settings → Ukraine → region → city → confirm. The arrows move five entries at a time. Kyiv city and Kyiv Oblast are separate. Inkerman is grouped with Sevastopol. All entries use Ukrainian national time (Europe/Kyiv), including territories where clocks in actual use may differ. The menu uses Latin script.
 
-The 465 city names and administrative groupings were adapted and reordered from Wikipedia contributors, [List of cities in Ukraine](https://en.wikipedia.org/wiki/List_of_cities_in_Ukraine) (December 2026 snapshot, [history](https://en.wikipedia.org/w/index.php?title=List_of_cities_in_Ukraine&action=history)). Duplicate labels are distinguished by region. Coordinates are approximate city centers matched to the [GeoNames Ukraine export](https://download.geonames.org/export/dump/UA.zip), GeoNames, CC BY 4.0. The adapted directory is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Coordinates let the weather client bypass online name searches. Forecasts still require internet.
+Makariv is an additional entry in Kyiv Oblast with user-supplied coordinates (50.45735, 29.81455).
+
+The original 465 city names and administrative groupings were adapted and reordered from Wikipedia contributors, [List of cities in Ukraine](https://en.wikipedia.org/wiki/List_of_cities_in_Ukraine) (December 2026 snapshot, [history](https://en.wikipedia.org/w/index.php?title=List_of_cities_in_Ukraine&action=history)). Duplicate labels are distinguished by region. Coordinates are approximate city centers matched to the [GeoNames Ukraine export](https://download.geonames.org/export/dump/UA.zip), GeoNames, CC BY 4.0. The adapted directory is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Coordinates let the weather client bypass online name searches. Forecasts still require internet.
 
 ## Cherkasy
 

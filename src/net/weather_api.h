@@ -2,9 +2,6 @@
 
 #include <Arduino.h>
 
-// Returns a short description string for an Open-Meteo WMO weather code
-String getWeatherDesc( int code );
-
 // Returns a compass bearing abbreviation (N/NE/E/… ) for a wind direction in degrees
 String getWindDir( int deg );
 

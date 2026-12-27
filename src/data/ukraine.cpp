@@ -13,22 +13,22 @@ const UaRegion uaRegions[] = {
     {"Kherson", 164, 9},
     {"Khmelnytskyi", 173, 13},
     {"Kirovohrad", 186, 12},
-    {"Kyiv Oblast", 198, 27},
-    {"Kyiv city", 225, 1},
-    {"Luhansk", 226, 37},
-    {"Lviv", 263, 44},
-    {"Mykolaiv", 307, 9},
-    {"Odesa", 316, 20},
-    {"Poltava", 336, 16},
-    {"Rivne", 352, 11},
-    {"Sevastopol city", 363, 2},
-    {"Sumy", 365, 15},
-    {"Ternopil", 380, 18},
-    {"Vinnytsia", 398, 18},
-    {"Volyn", 416, 12},
-    {"Zakarpattia", 428, 11},
-    {"Zaporizhzhia", 439, 14},
-    {"Zhytomyr", 453, 12},
+    {"Kyiv Oblast", 198, 28},
+    {"Kyiv city", 226, 1},
+    {"Luhansk", 227, 37},
+    {"Lviv", 264, 44},
+    {"Mykolaiv", 308, 9},
+    {"Odesa", 317, 20},
+    {"Poltava", 337, 16},
+    {"Rivne", 353, 11},
+    {"Sevastopol city", 364, 2},
+    {"Sumy", 366, 15},
+    {"Ternopil", 381, 18},
+    {"Vinnytsia", 399, 18},
+    {"Volyn", 417, 12},
+    {"Zakarpattia", 429, 11},
+    {"Zaporizhzhia", 440, 14},
+    {"Zhytomyr", 454, 12},
 };
 const CityEntry ukraineCities[] = {
     {"Bahacheve", "Europe/Kyiv", 7200, 3600},
@@ -241,6 +241,7 @@ const CityEntry ukraineCities[] = {
     {"Fastiv", "Europe/Kyiv", 7200, 3600},
     {"Irpin", "Europe/Kyiv", 7200, 3600},
     {"Kaharlyk", "Europe/Kyiv", 7200, 3600},
+    {"Makariv", "Europe/Kyiv", 7200, 3600},
     {"Myronivka", "Europe/Kyiv", 7200, 3600},
     {"Obukhiv", "Europe/Kyiv", 7200, 3600},
     {"Pereiaslav", "Europe/Kyiv", 7200, 3600},
@@ -709,6 +710,7 @@ static const PointUA points[] = {
     {50.07796f, 29.91963f}, // Fastiv
     {50.52201f, 30.24037f}, // Irpin
     {49.85900f, 30.82327f}, // Kaharlyk
+    {50.45735f, 29.81455f}, // Makariv
     {49.66007f, 30.98225f}, // Myronivka
     {50.11632f, 30.63329f}, // Obukhiv
     {50.06739f, 31.44969f}, // Pereiaslav

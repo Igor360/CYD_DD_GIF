@@ -173,7 +173,7 @@ struct CountryEntry {
 };
 
 struct UaRegion { const char *name; int first, count; };
-constexpr int UA_CITY_COUNT = 465;
+constexpr int UA_CITY_COUNT = 466;
 constexpr int UA_REGION_COUNT = 27;
 extern const CityEntry ukraineCities[UA_CITY_COUNT];
 extern const UaRegion uaRegions[UA_REGION_COUNT];

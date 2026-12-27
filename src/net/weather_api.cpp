@@ -36,41 +36,12 @@ extern float       currentWindSpeed;
 extern int         currentWindDirection;
 extern int         currentPressure;
 
-extern ForecastData forecast[ 2 ];
-extern String       forecastDay1Name;
-extern String       forecastDay2Name;
-
 extern String       sunriseTime;
 extern String       sunsetTime;
 
 extern bool         initialWeatherFetched;
 
 // ---------------------------------------------------------------------------
-
-String getWeatherDesc( int code ) {
-    if ( code == 0 ) {
-        return "Clear";
-    }
-    if ( code <= 3 ) {
-        return "Cloudy";
-    }
-    if ( code <= 48 ) {
-        return "Fog";
-    }
-    if ( code <= 67 ) {
-        return "Rain";
-    }
-    if ( code <= 77 ) {
-        return "Snow";
-    }
-    if ( code <= 82 ) {
-        return "Showers";
-    }
-    if ( code <= 99 ) {
-        return "Storm";
-    }
-    return "Unknown";
-}
 
 String getWindDir( int deg ) {
     if ( deg >= 337 || deg < 22 ) {
@@ -193,17 +164,6 @@ void fetchWeatherData() {
     }
 
     // STEP 2: Fetch weather for these coordinates
-    time_t now = time( nullptr );
-    struct tm *timeinfo = localtime( &now );
-
-    if ( timeinfo ) {
-        const char *dayAbbr[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
-        int tomorrowWday = ( timeinfo->tm_wday + 1 ) % 7;
-        forecastDay1Name = dayAbbr[ tomorrowWday ];
-        int afterTomorrowWday = ( timeinfo->tm_wday + 2 ) % 7;
-        forecastDay2Name = dayAbbr[ afterTomorrowWday ];
-    }
-
     String weatherUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + String( lat, 4 ) + "&longitude=" + String( lon, 4 ) +
                         "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&forecast_days=7&hourly=temperature_2m,precipitation_probability,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m,is_day&timezone=auto";
 
@@ -232,6 +192,11 @@ void fetchWeatherData() {
             }
         }
 
+        if(!error && (!doc["current"]["temperature_2m"].is<float>() ||
+                      !doc["current"]["weather_code"].is<int>())){
+            log_w("[WEATHER] Missing current conditions, keeping last readings");
+            return;
+        }
         if ( !error ) {
             weekly.load(doc.as<JsonVariantConst>());
             currentTemp = doc[ "current" ][ "temperature_2m" ];
@@ -239,13 +204,6 @@ void fetchWeatherData() {
             weatherCode = doc[ "current" ][ "weather_code" ];
             currentWindSpeed = doc[ "current" ][ "wind_speed_10m" ];
             currentWindDirection = doc[ "current" ][ "wind_direction_10m" ];
-
-            forecast[ 0 ].code = doc[ "daily" ][ "weather_code" ][ 1 ];
-            forecast[ 0 ].tempMax = doc[ "daily" ][ "temperature_2m_max" ][ 1 ];
-            forecast[ 0 ].tempMin = doc[ "daily" ][ "temperature_2m_min" ][ 1 ];
-            forecast[ 1 ].code = doc[ "daily" ][ "weather_code" ][ 2 ];
-            forecast[ 1 ].tempMax = doc[ "daily" ][ "temperature_2m_max" ][ 2 ];
-            forecast[ 1 ].tempMin = doc[ "daily" ][ "temperature_2m_min" ][ 2 ];
 
             // Sunrise/Sunset processing
             if ( doc[ "daily" ][ "sunrise" ].size() > 0 ) {

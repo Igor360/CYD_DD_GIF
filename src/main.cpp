@@ -126,11 +126,6 @@ bool coordEditingLon = false;
 unsigned long lastWeatherUpdate = 0;
 bool initialWeatherFetched = false;
 
-ForecastData forecast[ 2 ];
-// Forecast day name variables
-String forecastDay1Name = "Monday";    // Tomorrow
-String forecastDay2Name = "Tuesday";   // The day after tomorrow
-
 int moonPhaseVal = 0;
 
 // ================= SUN AND AUTO DIM (NEW FROM control.txt) =================
@@ -174,7 +169,7 @@ unsigned long lastWifiStatusCheck = 0;
 int lastWifiStatus = -1;
 bool forceClockRedraw = false;
 
-// ScreenState, ForecastData, RecentCity, MAX_RECENT_CITIES → src/data/app_state.h
+// ScreenState, RecentCity, MAX_RECENT_CITIES → src/data/app_state.h
 ScreenState currentState = CLOCK;
 
 bool regionAutoMode = true;
