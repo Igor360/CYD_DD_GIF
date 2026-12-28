@@ -32,3 +32,43 @@ Install this release and reload the web page to switch from multipart to binary 
 The 320 × 240 dimensions are upper bounds. The supplied files are 154 × 118 or 160 × 160. Upload one unzipped .gif at a time. Do not select a preview montage or the archive. Matrix uses half the frame rate at the original duration, Reef uses a reduced palette, and Rocket and Typing use optimized frames. The five planet GIFs follow Neon Drop.
 
 If an upload fails, note the exact browser message and filename. "Invalid GIF or larger than 320 x 240" is from the older firmware. The new page reports dimensions, file size, malformed data, and checksum failures separately.
+
+## Push notifications
+
+Send a JSON POST to `/api/notify` on the clock's local HTTP server. Open Settings → Weather to find the IP and eight-digit code, then return to a clock screen. The code changes after each reboot. Keep the clock on trusted Wi-Fi and do not expose this HTTP endpoint to the internet.
+
+```bash
+curl -i 'http://192.168.1.42/api/notify' \
+  -H 'X-Clock-Code: 01234567' \
+  -H 'Content-Type: application/json' \
+  --data '{"title":"Home","message":"The washing machine has finished.","duration":10}'
+```
+
+Replace the example IP and code. Keep leading zeros. UTF-8 English and Ukrainian text are supported. Unsupported glyphs may display as question marks.
+
+| JSON field | Format |
+|---|---|
+| message | Required text, 1–120 characters |
+| title | Optional text, 1–24 characters, defaults to Notification |
+| duration | Optional integer in seconds, 1–300, defaults to 10 |
+
+A successful request returns HTTP 202 and `Queued`. This confirms acceptance, not delivery. The clock holds four notifications in RAM, including the visible one. Messages wait in order until a clock face is visible. Tap anywhere to dismiss the current notification early. The previous clock face and GIF resume when the queue empties. Restarting clears pending messages.
+
+Errors include 400 for invalid input, 403 for an incorrect code, 413 for a body over 1024 bytes, 415 for an incorrect content type and 429 for a full queue. Retry a 429 after a notification has expired or been dismissed.
+
+### Persistent notification token
+
+Sign in to the clock web UI with the current code from Settings → Weather. Under **Notification API**, choose **Generate token**. Copy the 64-character token before reloading. Store it as a secret in your automation. It survives normal restarts. The web login code still rotates.
+
+For Bash, enter the token once for this shell session.
+
+```bash
+read -rsp 'Notification token: ' CLOCK_TOKEN
+echo
+curl -i 'http://192.168.1.42/api/notify' \
+  -H "X-Notify-Token: $CLOCK_TOKEN" \
+  -H 'Content-Type: application/json' \
+  --data '{"title":"Home","message":"Front door opened","duration":15}'
+```
+
+Use the clock's local IP. This token only authorizes POST /api/notify. The original X-Clock-Code also still works. Replace or revoke the token in the same web panel using the current login code. Replacing it invalidates the old token immediately. Erasing NVS removes it. Local HTTP sends the token in clear text, so use only trusted Wi-Fi and never forward the port publicly.

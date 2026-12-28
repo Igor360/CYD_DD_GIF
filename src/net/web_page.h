@@ -27,6 +27,13 @@ static const char clockPage[] PROGMEM=R"CLOCK(<!doctype html>
 <label>Choose a GIF<input type="file" id="file" name="gif" required accept=".gif,image/gif"></label>
 <small>Smaller GIFs are welcome. Maximum 320 × 240 pixels. Uploads replace the previous custom GIF. All 18 built-ins stay available.</small>
 <button disabled>Upload to clock</button><output></output></form>
+<form id="notifyKeys" style="grid-column:1/-1">
+<h2>Notification API</h2>
+<p>Use X-Notify-Token for POST /api/notify. The token survives restarts and can only send notifications. Use trusted Wi-Fi only.</p>
+<div class="actions"><button type="button" id="generateKey">Generate token</button>
+<button type="button" id="revokeKey">Revoke token</button></div>
+<input hidden readonly id="notifySecret" aria-label="New notification token" autocomplete="off" spellcheck="false">
+<output aria-live="polite"></output></form>
 <form id="agenda"><h2>Calendar events</h2>
 <p>Use the clock’s local time. Leave the time blank for an all-day event.</p>
 <div class="eventFields"><label>Date<input id="eventDate" type="date" min="0001-01-01" max="9999-12-31" required></label>
@@ -53,7 +60,7 @@ function say(form,message,error=false){const o=form.querySelector('output');o.te
 async function api(path,body,extra={}){
  const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Clock-Code':token,...extra},body,cache:'no-store'});
  const msg=await r.text();
- if(r.status===403){login.hidden=false;el('panels').hidden=true;say(login,msg,true)}
+ if(r.status===403){el("notifySecret").value="";el("notifySecret").hidden=true;login.hidden=false;el('panels').hidden=true;say(login,msg,true)}
  if(!r.ok)throw Error(msg);return msg
 }
 const notes=el('notes'),draft=el('draft'),rows=el('rows');
@@ -259,7 +266,28 @@ file.onchange=async()=>{
 };
 function submit(form,fn){form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('button');b.disabled=true;say(form,'Working…');
  try{await fn()}catch(e){say(form,e.message,true)}finally{b.disabled=form===upload&&!clip}}}
-submit(login,async()=>{token=el('code').value;await load();edit(-1);await change();await updateEvents();login.hidden=true;el('panels').hidden=false;el('code').value='';say(login,'')});
+const keyPanel=el('notifyKeys'),secret=el('notifySecret'),generate=el('generateKey'),revoke=el('revokeKey');
+secret.onclick=()=>secret.select();
+async function keyAction(action){
+ if(action==='generate'&&!confirm('Generate a new token? This replaces any existing notification token.'))return;
+ if(action==='revoke'&&!confirm('Revoke the notification token? Existing automations will stop working.'))return;
+ generate.disabled=revoke.disabled=true;
+ secret.hidden=true;secret.value='';
+ try{
+   const result=await api('/api/notify/token',new URLSearchParams({action}));
+   const enabled=action==='generate'||result==='enabled';
+   generate.textContent=enabled?'Replace token':'Generate token';
+   revoke.hidden=!enabled;
+   if(action==='generate'){
+     secret.value=result;secret.hidden=false;secret.select();
+     say(keyPanel,'Copy this token now. It will not be shown again after reload.');
+   }else say(keyPanel,enabled?'Token enabled':'No active token');
+ }catch(e){say(keyPanel,e.message,true)}
+ finally{generate.disabled=revoke.disabled=false}
+}
+generate.onclick=()=>keyAction('generate');
+revoke.onclick=()=>keyAction('revoke');
+submit(login,async()=>{token=el('code').value;await load();edit(-1);await change();await updateEvents();login.hidden=true;el('panels').hidden=false;el('code').value='';say(login,'');await keyAction('status')});
 submit(weather,async()=>{const msg=await api('/weather',new URLSearchParams(new FormData(weather)));await load();say(weather,msg)});
 submit(upload,async()=>{
  if(!clip)throw Error('Select a valid GIF first.');

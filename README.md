@@ -1,4 +1,4 @@
-See [WEB-UI.md](WEB-UI.md) for the local weather and GIF controls.
+See [WEB-UI.md](WEB-UI.md) for the local weather and GIF controls and the POST `/api/notify` notification API.
 
 # Cheap Yellow Display Data Display
 #### (a.k.a. CYD_DD)
@@ -7,7 +7,7 @@ A "desk ornament" using the infamous Cheap Yellow Display to show time, date, mo
 
 ## Supported display
 
-Version **3.0.4** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
+Version **3.0.6** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
 
 The project uses TFT_eSPI with `ST7789_DRIVER`, RGB color order and a 20 MHz HSPI display clock. The native panel size is 240 × 320 pixels. The firmware rotates it to **320 × 240 landscape**. Keep the native width and height in [include/User_Setup.h](include/User_Setup.h). PlatformIO loads this file for both the firmware and TFT_eSPI.
 
@@ -111,6 +111,19 @@ It has been completely refactored for maintainability and ease of feature additi
 ---
 
 # Release Notes
+
+## v3.0.6
+
+- Adds queued notifications through `POST /api/notify` with tap-to-dismiss and configurable duration.
+- Adds a persistent notification token that you can generate, replace or revoke in the web UI.
+- Returns to the originating watch face when you leave the weather forecast or it times out.
+
+## v3.0.5
+
+- Restores the selected watch face and GIF after restart.
+- Adds Modern, Matrix, calendar and holiday faces and fixes Matrix navigation.
+- Adds hourly forecast lists, humidity and wind graphs, and precipitation overlays.
+- Enlarges to-do checkboxes and adds clearer row dividers.
 
 ## v3.0.4
 
@@ -266,9 +279,19 @@ Tap the city area below the week on the dashboard, just left of the settings gea
 
 From the dashboard tap the date, then Notes. Tap the checkbox to toggle completion. Tap the text to open the full note. Completed items show a check and strikethrough. Changes are saved immediately on the clock. In an already open browser use Refresh in the notes panel to see changes after finishing any unsaved edits.
 
+### Remembered watch face
+
+The ESP32 restores the last selected clock face after restart. This includes the dashboard, animation clock, date clock and all additional faces. Switching back to the dashboard through clock navigation saves it as your choice. Opening a forecast, notes or settings leaves that choice unchanged. GIF selection is saved separately. Erasing flash resets both preferences.
+
 ### Clock and date only
 
-Tap the city area and then the date in the animation screen. The centered display follows the analog or digital setting. Tap the upper half of the date clock to cycle through the three weather clocks, Matrix, New Year, Christmas, Calendar, Weather Calendar and Matrix Calendar. Tap the lower half to return to the dashboard. Tapping a visible event hides it first.
+Tap the city area and then the date in the animation screen. The centered display follows the analog or digital setting. Tap the upper center of the date clock for Modern Planner. Tap the upper right for Matrix. Tap the time to advance to Modern Outlook, then the three weather clocks, Matrix, New Year, Christmas, Calendar, Weather Calendar, Matrix Calendar, Matrix Forecast and Matrix Planner. Tap the lower half to return to the dashboard. Tapping a visible event hides it first.
+
+### Modern Planner and Modern Outlook
+
+Both faces show live seconds and three tappable daily forecasts with high / low temperatures. Planner highlights today on a Monday-first calendar. Outlook replaces the calendar with current humidity, wind and weather conditions, plus the highest hourly precipitation probability for each day. Tap the time to advance, a forecast to open its graph, or the calendar or city area to return home.
+
+![Modern face previews](doc/images/modern-faces.png)
 
 ### Weather clocks
  
@@ -281,6 +304,8 @@ Tap the city area and then the date in the animation screen. The centered displa
 The faces use the configured 12/24-hour format and weather units. Dashes indicate missing readings. Tap the top of the console to open the Matrix clock.
 
 ### Matrix clock
+
+**Matrix shortcut** — From Date Clock, tap the upper-right corner for Matrix. Tap the upper-right corner again for Matrix Calendar. Tap the time for Matrix Forecast, then tap the time again for Matrix Planner. The upper center of Date Clock still opens Modern Planner.
  
 ![Matrix clock simulation](doc/images/matrix-clock.gif)
 
@@ -288,7 +313,7 @@ Green characters fall around a large pixel clock and date. The 60 ticks below th
 
 ### New Year clock
 
-Tap the upper half of Matrix to see snow, gold stars and a countdown to January 1 in the configured time zone. Fireworks and a greeting appear throughout January 1. Tap the top for Christmas or the bottom to return to the dashboard. A visible event can be dismissed first.
+Tap the upper center of Matrix to see snow, gold stars and a countdown to January 1 in the configured time zone. Fireworks and a greeting appear throughout January 1. Tap the top for Christmas or the bottom to return to the dashboard. A visible event can be dismissed first.
 
 ![Simulated New Year countdown](doc/images/new-year-clock.gif)
 
@@ -312,9 +337,21 @@ Tap the upper half of Calendar Clock for live seconds, current temperature, cond
 
 ### Matrix Calendar
 
-Tap the upper half of Weather Calendar to see live time with seconds and a Monday-first month grid framed by falling green characters. Tap the event banner to hide it or tap elsewhere to return home.
+Tap the upper half of Weather Calendar to see live time with seconds and a Monday-first month grid framed by falling green characters. Tap the upper half for Matrix Forecast or the lower half to return home.
 
 ![Matrix Calendar simulation](doc/images/matrix-calendar.gif)
+
+### Matrix Forecast
+
+Tap the top of Matrix Calendar to open Matrix Forecast. The current conditions include temperature and relative humidity. Each card shows the forecast high / low and the highest hourly precipitation probability for that day. Tap a card to open its hourly graph, tap the time for Matrix Planner, or tap a visible event to hide it.
+
+![Matrix forecast simulation](doc/images/matrix-forecast.gif)
+
+### Matrix Planner
+
+Tap the time on Matrix Forecast to open the combined calendar and forecast. Today is highlighted in the month grid. Each card shows the highest hourly precipitation probability and the daily high / low. Tap a card for the hourly graph or tap the clock to return home.
+
+![Matrix Planner simulation](doc/images/matrix-planner.gif)
 
 ### Emoji previews
 
@@ -352,6 +389,8 @@ On the digital dashboard, today's events rotate above the time, below the Wi-Fi 
 
 The dashboard temperature and the **Now** line at the bottom of the week screen show the same current reading. Tap **Now** to open current conditions, then **Week** to return or **Graph** to inspect the hourly forecast. The first dated row summarizes the whole day, including its forecast low and high. Its weather icon may differ from current conditions. The dashboard's compact forecast uses the next two dates from that same weekly list. Tap the wind or humidity area to switch between the animation and compact forecast.
  
+When you open a forecast from a watch face, **Week → Back** returns to that face. The inactivity timeout returns there too.
+
 Tap **List** below the hourly graph or on the **Now** screen to compare six hours at a time. **Earlier** and **Later** move by six hours. Tap a row for details, then **List** to return. **Graph** opens the chart at the selected hour. Dashes indicate missing readings.
  
 ![Hourly forecast example](doc/images/hourly-list.png)

@@ -24,6 +24,11 @@ const Page pages[]={
         {"Animation","Cycle through clips"},
         {"Date below time","Show just time and date"},
         {"Date clock","Top cycles all faces"}}},
+    {"Matrix shortcuts",{
+        {"Date clock","Top right opens Matrix"},
+        {"Matrix","Top right opens Matrix Cal"},
+        {"Matrix Cal","Tap time for forecast"},
+        {"Matrix Forecast","Tap time for planner"}}},
     {"Forecast shortcuts",{
         {"Wind / humidity","Show forecast or animation"},
         {"Forecast date","Open hourly graph"},

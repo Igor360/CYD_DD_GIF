@@ -5,6 +5,8 @@
 #include "ui/moon_screen.h"
 #include "ui/weather_clocks.h"
 #include "ui/matrix_clock.h"
+#include "ui/modern_clock.h"
+#include "ui/watch_choice.h"
 #include "ui/new_year_clock.h"
 #include "ui/christmas_clock.h"
 #include "ui/calendar_clock.h"
@@ -12,6 +14,7 @@
 #include "data/notes.h"
 #include "ui/calendar_screen.h"
 #include "net/clock_web.h"
+#include "net/notification.h"
 /*
 
 This is DataDisplayCYD.ino, with some additions.
@@ -84,7 +87,7 @@ bool invertColors = false;  // NEW VARIABLE: Invert colors for CYD boards with i
 bool displayFlipped = false; // true = rotation 3 (180° flipped), false = rotation 1 (normal)
 
 // ================= OTA UPDATE GLOBALS =================
-const char *FIRMWARE_VERSION = "3.0.4";  // CURRENT VERSION
+const char *FIRMWARE_VERSION = "3.0.6";  // CURRENT VERSION
 const char *VERSION_CHECK_URL = "";
 const char *FIRMWARE_URL = "";
 
@@ -433,6 +436,31 @@ void loop() {
     static bool inputStarted=false;
     if(!inputStarted){TouchInput::begin();inputStarted=true;}
     static int clockFaceIndex=0;
+    static bool compactDate=false;
+    // Forecast subpages leave clockFaceIndex untouched. Remember which clock owns this visit.
+    static ScreenState forecastOrigin=CLOCK;
+    auto enterForecast=[&](int day){
+        forecastOrigin=currentState;
+        currentState=WEEK_WEATHER;
+        openWeek(day);
+    };
+    auto exitForecast=[&](){
+        currentState=forecastOrigin;
+        lastSec=-1;
+        forceClockRedraw=true;
+    };
+    static bool restorePending=true;
+    if(restorePending && currentState==CLOCK){
+        restorePending=false;
+        const int saved=WatchChoice::load();
+        if(saved==FaceNavigation::animation)currentState=SIMPLE_CLOCK;
+        else if(saved>=0){
+            currentState=DATE_CLOCK;
+            clockFaceIndex=saved;
+        }
+        lastSec=-1;
+        forceClockRedraw=true;
+    }
     static bool preferGif=true, runningGif=false;
     clockWebPoll();
     static bool agendaLoaded=false;
@@ -441,7 +469,21 @@ void loop() {
         runningGif=false;
         preferGif=true;
     }
-    const TouchInput::Event touch=TouchInput::poll();
+    TouchInput::Event touch=TouchInput::poll();
+    // Continue polling web and touch while a notification owns the clock canvas.
+    if(Notify::queue.pending() && !isUpdating &&
+       (currentState==CLOCK || currentState==SIMPLE_CLOCK || currentState==DATE_CLOCK)){
+        lastTouchTime=millis();
+        if(isDimmed)backlightCancelDim();
+        if(runningGif){stopGif();runningGif=false;}
+        const bool dismiss=Notify::queue.active() && touch.kind==TouchInput::Press;
+        if(auto item=Notify::queue.advance(millis(),dismiss))Notify::draw(*item);
+        if(Notify::queue.active()){delay(4);return;}
+        touch.kind=TouchInput::Idle;
+        lastSec=-1;
+        forceClockRedraw=true;
+        clearCanvas(getBgColor());
+    }
     bool gifChanged=false;
 
     // 2. TOUCH HANDLING
@@ -474,6 +516,7 @@ void loop() {
         int y = map(touch.y, touchYMin, touchYMax, 0, SCREEN_HEIGHT);
         x = constrain(x, 0, SCREEN_WIDTH - 1);
         y = constrain(y, 0, SCREEN_HEIGHT - 1);
+        const int modernDay=currentState==DATE_CLOCK?ModernClock::dayAt(clockFaceIndex,x,y,compactDate):-1;
         repaint=true;
         if((currentState==CLOCK || currentState==SIMPLE_CLOCK || currentState==DATE_CLOCK) && hideEventBanner(x,y)){
             if(currentState==DATE_CLOCK)lastSec=-1;
@@ -490,16 +533,23 @@ void loop() {
         }else if(currentState==MOON_SCREEN){
             if(y>=200){currentState=CLOCK;lastSec=-1;}
         }else if(currentState==WEEK_WEATHER){
-            if(touchWeek(x,y)){currentState=CLOCK;lastSec=-1;}
+            if(touchWeek(x,y))exitForecast();
         }else if(currentState==CLOCK && x<ClockGif::width && y<66){
             if(runningGif){stopGif();runningGif=false;}
-            currentState=WEEK_WEATHER;
-            openWeek();
+            enterForecast(-1);
         }else if(currentState==MONTH_CALENDAR && notesVisible() && NoteList::rowAt(y)>=0){
             repaint=false;
             startX=x;startY=anchor=y;
             tracking=true;
             dragged=false;
+        }else if(modernDay>=0){
+            enterForecast(modernDay);
+        }else if(currentState==DATE_CLOCK && clockFaceIndex==MatrixClock::combinedFace &&
+                 MatrixClock::combinedDay(x,y)>=0){
+            enterForecast(MatrixClock::combinedDay(x,y));
+        }else if(currentState==DATE_CLOCK && clockFaceIndex==MatrixClock::forecastFace &&
+                 MatrixClock::forecastDay(x,y)>=0){
+            enterForecast(MatrixClock::forecastDay(x,y));
         }else if(currentState==DATE_CLOCK || currentState==SIMPLE_CLOCK || (currentState==CLOCK && x>=155 && x<270 && y>=200)) {
             stopGif();
             runningGif=false;
@@ -511,10 +561,14 @@ void loop() {
                 else if(currentState==SIMPLE_CLOCK && x>=155 && y>=160){
                     currentState=DATE_CLOCK;
                     clockFaceIndex=0;
-                }else if(currentState==DATE_CLOCK && y<120 && clockFaceIndex<CalendarClock::matrixFace){
-                    ++clockFaceIndex;
-                }
-                else currentState=CLOCK;
+                }else if(currentState==DATE_CLOCK){
+                    int nextFace=FaceNavigation::next(clockFaceIndex,x,y);
+                    if(nextFace<0)currentState=CLOCK;
+                    else clockFaceIndex=nextFace;
+                }else currentState=CLOCK;
+                const int choice=currentState==DATE_CLOCK?clockFaceIndex:
+                    (currentState==SIMPLE_CLOCK?FaceNavigation::animation:FaceNavigation::dashboard);
+                if(!WatchChoice::save(choice))log_w("[CLOCK] Could not save face");
                 lastSec=-1;
                 forceClockRedraw=true;
                 clearCanvas(getBgColor());
@@ -524,8 +578,7 @@ void loop() {
                 currentState=MOON_SCREEN;
                 drawMoonScreen();
             }else if(!preferGif && initialWeatherFetched && weekly.ready && y>=ClockGif::top){
-                currentState=WEEK_WEATHER;
-                openWeek(y<159?1:2);
+                enterForecast(y<159?1:2);
             }else if(y>=ClockGif::top && preferGif) {
                 nextGif();
                 runningGif=false;
@@ -538,26 +591,28 @@ void loop() {
             handleTouch(x,y);
         }
     }
+    // Resolve the timeout before deciding which face to redraw this frame.
+    if(currentState!=CLOCK && currentState!=DATE_CLOCK && currentState!=SIMPLE_CLOCK &&
+       millis()-lastTouchTime>SETTINGS_INACTIVITY_TIMEOUT){
+        if(currentState==WEEK_WEATHER)exitForecast();
+        else {currentState=CLOCK;lastSec=-1;}
+    }
     const bool dateOnly=currentState==DATE_CLOCK;
     const bool simple=currentState==SIMPLE_CLOCK;
     if(currentState!=CLOCK && !simple && runningGif) { stopGif(); runningGif=false; }
-
-    // 3. INACTIVITY TIMEOUT — return to CLOCK after 3 min of no touch while in any settings/setup screen
-    if ( !dateOnly && !simple && currentState != CLOCK && millis() - lastTouchTime > SETTINGS_INACTIVITY_TIMEOUT ) {
-        currentState = CLOCK;
-        lastSec      = -1;
-    }
 
     if(currentState==MONTH_CALENDAR && refreshCalendar()) repaint=true;
 
     if(dateOnly){
         struct tm ti{};
-        static bool compactDate=false;
+
         static unsigned long lastAnimationFrame=0;
         const bool matrixCalendar=clockFaceIndex==CalendarClock::matrixFace;
-        const bool animated=matrixCalendar || clockFaceIndex==MatrixClock::face || clockFaceIndex==NewYearClock::face || clockFaceIndex==ChristmasClock::face;
+        const bool combined=clockFaceIndex==MatrixClock::combinedFace;
+        const bool matrixForecast=combined || clockFaceIndex==MatrixClock::forecastFace;
+        const bool animated=matrixForecast || matrixCalendar || clockFaceIndex==MatrixClock::face || clockFaceIndex==NewYearClock::face || clockFaceIndex==ChristmasClock::face;
         const bool weatherCalendar=clockFaceIndex==CalendarClock::weatherFace;
-        const bool needsWeather=weatherCalendar || (clockFaceIndex>0 && clockFaceIndex<MatrixClock::face);
+        const bool needsWeather=ModernClock::active(clockFaceIndex) || matrixForecast || weatherCalendar || (clockFaceIndex>0 && clockFaceIndex<MatrixClock::face);
         if(needsWeather && WiFi.status()==WL_CONNECTED && cityName!="" &&
            (!lastWeatherUpdate || millis()-lastWeatherUpdate>WEATHER_UPDATE_INTERVAL)){
             weatherCity=cityName;
@@ -572,12 +627,15 @@ void loop() {
                (animated && now-lastAnimationFrame>=MatrixClock::interval)){
                 compactDate=visible;
                 if(animated){
-                    if(matrixCalendar)CalendarClock::drawMatrix(ti,visible,now);
+                    if(combined)MatrixClock::drawCombined(ti,visible,now);
+                    else if(matrixForecast)MatrixClock::drawForecast(ti,visible,now);
+                    else if(matrixCalendar)CalendarClock::drawMatrix(ti,visible,now);
                     else if(clockFaceIndex==ChristmasClock::face)ChristmasClock::draw(ti,visible,now);
                     else if(clockFaceIndex==NewYearClock::face)NewYearClock::draw(ti,visible,now);
                     else MatrixClock::draw(ti,visible,now);
                     lastAnimationFrame=now;
                 }else if(clockFaceIndex==CalendarClock::face || weatherCalendar)CalendarClock::draw(ti,visible,weatherCalendar);
+                else if(ModernClock::active(clockFaceIndex))ModernClock::draw(clockFaceIndex,ti,visible);
                 else if(clockFaceIndex)drawWeatherClock(clockFaceIndex,ti,visible);
                 else drawDateClock(ti,visible);
                 lastSec=ti.tm_sec;
@@ -589,6 +647,7 @@ void loop() {
         struct tm ti{};
         if(getLocalTime(&ti,10)){
             if(ti.tm_sec!=lastSec){
+                if(lastSec<0)clearCanvas(getBgColor());
                 if(lastSec<0 || ti.tm_mday!=lastDay){
                     tft.setFreeFont(nullptr);
                     tft.setTextSize(1);

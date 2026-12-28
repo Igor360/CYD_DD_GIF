@@ -1,6 +1,8 @@
 #include "../data/events.h"
 #include "../data/notes.h"
 #include "clock_web.h"
+#include "notification.h"
+#include "notify_token.h"
 #include <WebServer.h>
 #include "gif_check.h"
 #include "web_page.h"
@@ -78,6 +80,37 @@ int indexArg(const char *name,int count) {
     if(!s.length() || s.length()>4) return -1;
     int i=s.toInt();
     return i>=0 && i<count && s==String(i)?i:-1;
+}
+Notify::Token notifyToken;
+void manageNotifyToken(){
+    if(!check())return;
+    const String action=web.arg("action");
+    if(action=="status")return reply(200,notifyToken.enabled()?"enabled":"disabled");
+    if(action=="revoke"){
+        if(!notifyToken.revoke())return reply(500,"Could not remove token.");
+        return reply(200,"Revoked");
+    }
+    if(action!="generate")return reply(400,"Unknown token action.");
+    const char *value=notifyToken.generate();
+    if(!value)return reply(500,"Could not save token.");
+    reply(201,value);
+}
+void pushNotification(){
+    const String supplied=web.header("X-Notify-Token");
+    if(!authorized() && !notifyToken.matches(supplied.c_str(),supplied.length()))
+        return reply(403,"Check X-Notify-Token or X-Clock-Code.");
+    String type=web.header("Content-Type");
+    int separator=type.indexOf(';');
+    if(separator>=0)type.remove(separator);
+    type.trim();
+    if(!type.equalsIgnoreCase("application/json"))return reply(415,"Use application/json.");
+    String body=web.arg("plain");
+    switch(Notify::queue.push(body.c_str(),body.length())){
+        case Notify::Result::Full:return reply(429,"Notification queue full.");
+        case Notify::Result::TooLarge:return reply(413,"Maximum body size is 1024 bytes.");
+        case Notify::Result::Invalid:return reply(400,"Expected message (1-120 characters), optional title (1-24) and duration (1-300 seconds).");
+        case Notify::Result::Accepted:return reply(202,"Queued");
+    }
 }
 void listEvents(){
     if(!check())return;
@@ -315,15 +348,18 @@ String clockWebCode(){
 bool clockWebTakeClip(){bool result=clipChanged;clipChanged=false;return result;}
 void clockWebPoll(){
     if(!started) {
+        notifyToken.load();
         mountClips();
         restoreGifChoice();
-        const char *keys[]={"X-Clock-Code","Content-Type","X-Gif-Length","X-Gif-CRC"};
-        web.collectHeaders(keys,4);
+        const char *keys[]={"X-Clock-Code","Content-Type","X-Gif-Length","X-Gif-CRC","X-Notify-Token"};
+        web.collectHeaders(keys,sizeof(keys)/sizeof(keys[0]));
         web.on("/",HTTP_GET,[]{
             web.sendHeader("Cache-Control","no-store");
             web.sendHeader("X-Frame-Options","DENY");
             web.send_P(200,"text/html; charset=utf-8",clockPage);
         });
+        web.on("/api/notify/token",HTTP_POST,manageNotifyToken);
+        web.on("/api/notify",HTTP_POST,pushNotification);
         web.on("/state",HTTP_GET,state);
         web.on("/events",HTTP_GET,listEvents);
         web.on("/events",HTTP_POST,saveEvent);

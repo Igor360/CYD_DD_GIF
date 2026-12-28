@@ -1,7 +1,7 @@
 {
-  "version": "3.0.4",
+  "version": "3.0.6",
   "download_url": "",
-  "changelog": "Adds dashboard forecast shortcuts and a Moon phase page. Clears OTA URLs. Upd weather pages ui, added list view.",
+  "changelog": "Adds queued notifications and persistent notification tokens. Returns to the originating watch face after viewing the weather forecast.",
   "min_version": "2.0.0",
   "force_update": false
 }
