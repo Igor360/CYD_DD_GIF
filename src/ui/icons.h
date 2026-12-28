@@ -11,10 +11,10 @@ void drawMoonPhaseIcon( int mx, int my, int r, int phase, uint16_t textColor, ui
 
 // --- Status indicators ---
 void drawWifiIndicator();
-void drawUpdateIndicator();
+
 
 // --- Navigation / settings icons ---
-void drawSettingsIcon( uint16_t color );
+void drawSettingsIcon();
 void drawArrowBack( int x, int y, uint16_t color );
 void drawArrowDown( int x, int y, uint16_t color );
 void drawArrowUp( int x, int y, uint16_t color );

@@ -40,7 +40,7 @@ int main(){
  assert(!strcmp(first.sunrise,"07:51")&&!strcmp(first.sunset,"16:04"));
  const auto &h=first.detail[0];
  assert(h.code==85&&h.daylight==0&&h.humidity==88&&h.feels==-8.5&&h.wind==18);
- assert(first.detail[1].code==-1&&first.detail[1].humidity==255&&std::isnan(first.detail[1].wind));
+ assert(std::isnan(first.detail[1].feels)&&first.detail[1].code==-1&&first.detail[1].humidity==255&&std::isnan(first.detail[1].wind));
  assert(week.days[6].available[23]&&week.days[6].rain[23]==23);
  doc["hourly"]["temperature_2m"][5]=nullptr;
  assert(week.load(doc.as<JsonVariantConst>())&&!week.days[0].available[5]);

@@ -20,6 +20,7 @@ void runTouchCalibration();
 
 // --- Settings screens ---
 void drawSettingsScreen();
+void showFaceInstalled(const char *name);
 void drawWatchFaces(int page,int selected,bool failed=false);
 void drawWeatherScreen();
 void drawCoordInputScreen();

@@ -16,7 +16,7 @@ void check(std::initializer_list<Box> controls){
 }
 int main(){
     check({back,help,faceTile(0),faceTile(1),faceTile(2),faceTile(3),faceTile(4),faceTile(5),faceTile(6),faceTile(7)});
-    check({back,help,faces,tile(0),tile(1),tile(2),tile(3),tile(4),tile(5)});
+    check({back,grid(11),faces,world,tool(0),tool(1),tool(2),tile(0),tile(1),tile(2),tile(3),tile(4),tile(5)});
     check({back,unit(0),unit(1),unit(2),unit(3),unit(4),unit(5),coords});
     check({back,mode(0),mode(1),zone(0),zone(1),dst,action});
     check({back,installMode(0),installMode(1),action});

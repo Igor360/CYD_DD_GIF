@@ -4,14 +4,14 @@
 extern bool isDigitalClock;
 namespace TapGuide {
 namespace {
-constexpr uint16_t bg=0x0863, tile=0x1166, accent=0x57B9, text=0xFFFF,
+constexpr uint16_t bg=0x0843, tile=0x1929, accent=0x5756, text=0xFFFF,
                    hint=0xADFC, blue=0x65FF, selected=0x0249;
 struct Zone {int x,y,w,h; const char *name,*tip;};
 const Zone mapKeys[]={
     {6,32,145,36,"Temperature","Open the seven-day forecast."},
     {6,72,145,35,"Wind / humidity","Switch between forecast and animation."},
     {6,111,145,48,"Animation","Tap the animation to play the next one."},
-    {156,32,158,35,"Time","Switch between 12-hour and 24-hour time."},
+    {156,32,158,35,"Time","Tap for 12/24 h. Double-tap for World Time."},
     {156,71,158,28,"Seconds","Tap below the digital time to toggle seconds."},
     {156,103,158,28,"Date / week","Open the calendar, events and notes."},
     {156,135,82,24,"City","Open Regional settings."},
@@ -20,15 +20,20 @@ const Zone mapKeys[]={
 struct Page {const char *title; const char *rows[4][2];};
 const Page pages[]={
     {"Watch Faces",{
-        {"Settings","Choose Watch Faces"},
-        {"Next / Prev","Browse both pages"},
-        {"Tap a face","Save it as the main clock"},
-        {"Other faces","Tap time for Settings"}}},
-    {"Clock actions",{
+        {"Settings","Open Watch Faces"},
+        {"Page arrow","Browse all 20 faces"},
+        {"Tap a face","Save as your main clock"},
+        {"Other faces","Tap the time for Settings"}}},
+    {"Regional",{
         {"City name","Open Regional settings"},
+        {"Automatic","Tap Sync location"},
+        {"Manual","Tap Choose location"},
+        {"Save location","Keep this city on restart"}}},
+    {"Clock actions",{
+        {"Double-tap time","Open World Time"},
         {"Animation","Cycle through clips"},
         {"Forecast card","Open the hourly graph"},
-        {"Dashboard","Use the gear for Settings"}}},
+        {"Top icons","Alarm, timer, stopwatch"}}},
     {"Forecast shortcuts",{
         {"Wind / humidity","Show forecast or animation"},
         {"Forecast date","Open hourly graph"},
@@ -40,7 +45,7 @@ const Page pages[]={
         {"Now","Open current conditions"},
         {"Details","See wind, humidity and more"}}},
     {"Calendar",{
-        {"Date / week","Open the month"},
+        {"Date or grid","Open the month"},
         {"Arrows","Browse months or years"},
         {"Year","Pick a month from the grid"},
         {"Dotted date","Read events for that day"}}},
@@ -61,7 +66,11 @@ const Page pages[]={
         {"Web UI","Edit notes, events and GIFs"}}}
 };
 constexpr int total=1+sizeof(pages)/sizeof(pages[0]);
-int page=0,choice=-1;
+constexpr int menu=-1;
+static_assert(total==10,"Update the topic grid when adding guide pages");
+int page=menu,choice=-1;
+constexpr SettingsLayout::Box topic(int i){return {6+157*(i%2),42+39*(i/2),151,35};}
+constexpr SettingsLayout::Box closeGuide{246,4,68,34};
 void label(const char *s,int x,int y,uint16_t fg,uint16_t back){
     tft.setTextColor(fg,back);
     tft.drawString(s,x,y,2);
@@ -69,9 +78,20 @@ void label(const char *s,int x,int y,uint16_t fg,uint16_t back){
 void draw(){
     clearCanvas(bg);
     tft.setFreeFont(nullptr);tft.setTextSize(1);tft.setTextDatum(MC_DATUM);
-    char counter[12];snprintf(counter,sizeof counter,"%d / %d",page+1,total);
+    if(page==menu){
+        label("Tap guide",58,21,accent,bg);
+        tft.fillRoundRect(closeGuide.x,closeGuide.y,closeGuide.w,closeGuide.h,8,tile);
+        label("Close",280,21,text,tile);
+        for(int i=0;i<total;i++){
+            const auto b=topic(i);
+            tft.fillRoundRect(b.x,b.y,b.w,b.h,8,tile);
+            label(i?pages[i-1].title:"Dashboard map",b.x+b.w/2,b.y+b.h/2,i<2?accent:text,tile);
+        }
+        return;
+    }
+    char counter[16];snprintf(counter,sizeof counter,"%d / %d",page+1,total);
     label(counter,280,15,hint,bg);
-    label(page?pages[page-1].title:"Tap guide",75,15,accent,bg);
+    label(page?pages[page-1].title:"Dashboard map",75,15,accent,bg);
     if(!page){
         for(int i=0;i<8;i++){
             const auto &z=mapKeys[i];
@@ -97,14 +117,22 @@ void draw(){
         int x=6+104*i;
         uint16_t fill=i==0?accent:tile;
         tft.fillRoundRect(x,202,100,34,6,fill);
-        label(i==0?"Close":i==1?"Previous":"Next",x+50,219,i==0?bg:text,fill);
+        label(i==0?"Topics":i==1?"Previous":"Next",x+50,219,i==0?bg:text,fill);
     }
 }
 }
-void open(){page=0;choice=-1;draw();}
+void open(){page=menu;choice=-1;draw();}
 bool touch(int x,int y){
-    if(y>=199){
-        if(x<108)return true;
+    if(page==menu){
+        if(closeGuide.hit(x,y))return true;
+        for(int i=0;i<total;i++)if(topic(i).hit(x,y)){
+            page=i;
+            choice=-1;
+            draw();
+            break;
+        }
+    }else if(y>=199){
+        if(x<108){open();return false;}
         page=(page+(x<212?total-1:1))%total;
         draw();
     }else if(!page){

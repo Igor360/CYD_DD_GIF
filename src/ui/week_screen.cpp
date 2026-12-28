@@ -62,10 +62,14 @@ void draw(){
         }
         tft.drawFastHLine(6,201,308,grid);
         label("Back",35,220,accent);
-        tft.drawRoundRect(nowLeft,204,246,33,6,accent);
+        tft.drawRoundRect(nowLeft,202,246,37,6,accent);
         ForecastArt::icon(weatherCode,weekly.now.daylight==0,78,210,1,bg,light);
         String nowText=String("Now  ")+displayTemperature(currentTemp)+" "+unit+"  "+ForecastArt::brief(weatherCode);
-        label(nowText,197,220,accent);
+        label(nowText,197,212,accent);
+        String feelsNow="Feels like --";
+        if(isfinite(weekly.now.feels))
+            feelsNow=String("Feels like ")+displayTemperature(weekly.now.feels)+" "+unit;
+        label(feelsNow,197,228,fg);
         label(">",303,220,accent);
         return;
     }
@@ -126,15 +130,19 @@ void draw(){
     };
     if(hourlyList){
         const int first=hour/pageHours*pageHours;
-        char line[32];
-        snprintf(line,sizeof line,"%s   /   %02d:00 - %02d:00",d.date,first,first+pageHours-1);
+        char line[48];
+        snprintf(line,sizeof line,"%s   %02d:00 - %02d:00   %s   %s",d.date,first,first+pageHours-1,
+                 unit,weatherUnitMph?"mph":"km/h");
         label(line,160,11,fg);
-        const int centers[]={99,157,218,282};
-        label("Time",29,33,fg);
-        label(String("Temp ")+unit,centers[0],33,colors[0]);
+        const int centers[]={97,191,241,293};
+        constexpr int feelsX=143;
+        const uint16_t feelsColor=light?0x036e:0x67ff;
+        label("Time",26,33,fg);
+        label("Temp",centers[0],33,colors[0]);
+        label("Feels",feelsX,33,feelsColor);
         label("Hum.",centers[1],33,colors[1]);
         label("Precip.",centers[2],33,colors[2]);
-        label(weatherUnitMph?"Wind mph":"Wind km/h",centers[3],33,colors[3]);
+        label("Wind",centers[3],33,colors[3]);
         for(int row=0;row<pageHours;++row){
             int h=first+row,y=listTop+row*rowHeight+rowHeight/2;
             tft.drawFastHLine(5,y-rowHeight/2,310,grid);
@@ -142,6 +150,9 @@ void draw(){
             label(line,26,y,h==hour?accent:fg);
             if(h==hour)tft.drawRoundRect(2,y-11,48,23,4,accent);
             if(d.available[h])ForecastArt::icon(d.detail[h].code,d.detail[h].daylight==0,52,y-10,1,bg,light);
+            float feels=d.detail[h].feels;
+            if(d.available[h] && isfinite(feels))label(String(displayTemperature(feels)),feelsX,y,feelsColor);
+            else label("--",feelsX,y,fg);
             for(int i=0;i<4;++i){
                 int value=reading(h,static_cast<Metric>(i));
                 String text="--";

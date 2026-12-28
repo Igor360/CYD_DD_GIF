@@ -88,7 +88,7 @@ bool invertColors = false;  // NEW VARIABLE: Invert colors for CYD boards with i
 bool displayFlipped = false; // true = rotation 3 (180° flipped), false = rotation 1 (normal)
 
 // ================= OTA UPDATE GLOBALS =================
-const char *FIRMWARE_VERSION = "3.0.9";  // CURRENT VERSION
+const char *FIRMWARE_VERSION = "3.0.11";  // CURRENT VERSION
 const char *VERSION_CHECK_URL = "";
 const char *FIRMWARE_URL = "";
 
@@ -417,7 +417,7 @@ void loop() {
         if ( currentState != WIFICONFIG && currentState != KEYBOARD && currentState != SSID_INPUT && currentState != CUSTOMCITYINPUT && currentState != CUSTOMCOUNTRYINPUT &&
                 currentState != SETTINGS && currentState != WEATHERCONFIG && currentState != REGIONALCONFIG && currentState != GRAPHICSCONFIG &&
                 currentState != FIRMWARE_SETTINGS && currentState != COUNTRYSELECT && currentState != CITYSELECT && currentState != LOCATIONCONFIRM &&
-                currentState != WATCH_FACES && currentState != TAP_GUIDE && currentState != MOON_SCREEN && currentState != WEEK_WEATHER && currentState != DATE_CLOCK && currentState != SIMPLE_CLOCK && currentState != MONTH_CALENDAR && currentState != COUNTRYLOOKUPCONFIRM && currentState != CITYLOOKUPCONFIRM ) {
+                currentState != TOOL_SETUP && currentState != WORLD_SETUP && currentState != WATCH_FACES && currentState != TAP_GUIDE && currentState != MOON_SCREEN && currentState != WEEK_WEATHER && currentState != DATE_CLOCK && currentState != SIMPLE_CLOCK && currentState != MONTH_CALENDAR && currentState != COUNTRYLOOKUPCONFIRM && currentState != CITYLOOKUPCONFIRM ) {
             currentState = CLOCK;
         }
 
@@ -449,6 +449,11 @@ void loop() {
     namespace Layout=SettingsLayout;
     static int homeFace=WatchChoice::load();
     static int facePage=0;
+    static WorldTime::Taps clockTaps;
+    static bool toolFromClock=false;
+    static const char *installedFaceName=nullptr;
+    static unsigned long noticeStart=0;
+    bool faceJustInstalled=false;
     auto showHome=[&](){
         currentState=homeFace==F::dashboard?CLOCK:homeFace==F::animation?SIMPLE_CLOCK:DATE_CLOCK;
         clockFaceIndex=homeFace>=0?homeFace:0;
@@ -470,9 +475,20 @@ void loop() {
         preferGif=true;
     }
     TouchInput::Event touch=TouchInput::poll();
+    if(!isUpdating && TimeTools::alert(touch.kind==TouchInput::Press,
+            map(touch.x,touchXMin,touchXMax,0,320),map(touch.y,touchYMin,touchYMax,0,240))){
+        clockTaps.pending=false;
+        installedFaceName=nullptr;
+        lastTouchTime=millis();
+        if(isDimmed)backlightCancelDim();
+        delay(5);
+        return;
+    }
     // Continue polling web and touch while a notification owns the clock canvas.
     if(Notify::queue.pending() && !isUpdating &&
        (currentState==CLOCK || currentState==SIMPLE_CLOCK || currentState==DATE_CLOCK)){
+        clockTaps.pending=false;
+        installedFaceName=nullptr;
         lastTouchTime=millis();
         if(isDimmed)backlightCancelDim();
         if(runningGif){stopGif();runningGif=false;}
@@ -506,6 +522,28 @@ void loop() {
     }
     bool gifChanged=false;
 
+    auto selectFace=[&](int id){
+        if(!WatchChoice::save(id)){
+            currentState=WATCH_FACES;
+            facePage=F::indexOf(id)/F::perPage;
+            drawWatchFaces(facePage,homeFace,true);
+            return;
+        }
+        homeFace=id;
+        showHome();
+        installedFaceName=F::faces[F::indexOf(id)].name;
+        faceJustInstalled=true;
+    };
+    // Wait for the second press without blocking GIF, clock or web updates.
+    if(clockTaps.expired(millis()) && touch.kind!=TouchInput::Press){
+        clockTaps.pending=false;
+        if(currentState==CLOCK)handleTouch(clockTaps.x,clockTaps.y);
+        else if(currentState==DATE_CLOCK || currentState==SIMPLE_CLOCK){
+            currentState=SETTINGS;
+            drawSettingsScreen();
+        }
+        repaint=true;
+    }
     // 2. TOUCH HANDLING
     // A note tap commits on release. A drag never checks off a task.
     static bool tracking=false,dragged=false;
@@ -528,6 +566,7 @@ void loop() {
         if(!dragged){handleTouch(startX,startY);repaint=true;}
         lastTouchTime=millis();
     }else if(touch.kind==TouchInput::Press){
+        installedFaceName=nullptr;
         tracking=false;
         lastTouchTime=millis();
         if(isDimmed)backlightCancelDim();
@@ -537,13 +576,47 @@ void loop() {
         x = constrain(x, 0, SCREEN_WIDTH - 1);
         y = constrain(y, 0, SCREEN_HEIGHT - 1);
         const int modernDay=currentState==DATE_CLOCK?ModernClock::dayAt(clockFaceIndex,x,y,compactDate):-1;
+        int toolHit=-1;
+        for(int i=0;i<3;i++)
+            if((currentState==SETTINGS && Layout::tool(i).hit(x,y)) ||
+               (currentState==CLOCK && TimeTools::shortcut(i).hit(x,y)))toolHit=i;
+        const bool timeHit=((currentState==CLOCK || currentState==SIMPLE_CLOCK) &&
+                            x>=160 && x<=300 && y>=32 && y<120) ||
+                           (currentState==DATE_CLOCK &&
+                            (TimeTools::isFace(clockFaceIndex) ? ((y<43 || (y<107 && !TimeTools::listOpen(clockFaceIndex-TimeTools::firstFace))) && !Layout::back.hit(x,y)) :
+                             clockFaceIndex==WorldTime::face ? y<210 :
+                             clockFaceIndex==0 ? y<156 :
+                             clockFaceIndex==ChristmasClock::face ? x>=125 && y>=65 && y<156 :
+                             clockFaceIndex==MatrixClock::face ? y>=60 && y<135 : y<115));
+        if(!timeHit)clockTaps.pending=false;
         repaint=true;
         if((currentState==CLOCK || currentState==SIMPLE_CLOCK || currentState==DATE_CLOCK) && hideEventBanner(x,y)){
+            clockTaps.pending=false;
             if(currentState==DATE_CLOCK)lastSec=-1;
             struct tm local{};
             if(currentState==CLOCK && !isDigitalClock && getLocalTime(&local,10)){
                 drawDateAndWeek(&local);
-                drawSettingsIcon(TFT_SKYBLUE);
+                drawSettingsIcon();
+            }
+        }else if(toolHit>=0){
+            toolFromClock=currentState==CLOCK;
+            currentState=TOOL_SETUP;
+            TimeTools::open(toolHit);
+        }else if(currentState==TOOL_SETUP){
+            if(TimeTools::touch(-1,x,y,false)){
+                if(toolFromClock)showHome();
+                else {currentState=SETTINGS;drawSettingsScreen();}
+            }
+        }else if(currentState==SETTINGS && Layout::world.hit(x,y)){
+            toolFromClock=false;
+            currentState=WORLD_SETUP;
+            WorldTime::open();
+        }else if(currentState==WORLD_SETUP){
+            auto result=WorldTime::touch(x,y);
+            if(result==WorldTime::Activate)selectFace(WorldTime::face);
+            else if(result!=WorldTime::Stay){
+                if(toolFromClock)showHome();
+                else {currentState=SETTINGS;drawSettingsScreen();}
             }
         }else if(currentState==SETTINGS && Layout::faces.hit(x,y)){
             currentState=WATCH_FACES;
@@ -559,12 +632,7 @@ void loop() {
             }else for(int i=0;i<F::perPage;i++){
                 int n=facePage*F::perPage+i;
                 if(n>=F::count || !Layout::faceTile(i).hit(x,y))continue;
-                int choice=F::faces[n].id;
-                showBusy("Opening clock");
-                if(WatchChoice::save(choice)){
-                    homeFace=choice;
-                    showHome();
-                }else drawWatchFaces(facePage,homeFace,true);
+                selectFace(F::faces[n].id);
                 break;
             }
         }else if(currentState==TAP_GUIDE){
@@ -584,6 +652,9 @@ void loop() {
             startX=x;startY=anchor=y;
             tracking=true;
             dragged=false;
+        }else if(currentState==DATE_CLOCK && F::calendarHit(clockFaceIndex,x,y,compactDate)){
+            currentState=MONTH_CALENDAR;
+            openCalendar();
         }else if(modernDay>=0){
             enterForecast(modernDay);
         }else if(currentState==DATE_CLOCK && clockFaceIndex==MatrixClock::combinedFace &&
@@ -596,6 +667,17 @@ void loop() {
                  F::cityHit(currentState==CLOCK?F::dashboard:clockFaceIndex,x,y,compactDate)){
             currentState=REGIONALCONFIG;
             drawRegionalScreen();
+        }else if(timeHit){
+            if(clockTaps.press(x,y,touch.at)){
+                toolFromClock=true;
+                currentState=WORLD_SETUP;
+                WorldTime::open();
+            }
+        }else if(currentState==DATE_CLOCK && TimeTools::isFace(clockFaceIndex)){
+            if(TimeTools::touch(clockFaceIndex-TimeTools::firstFace,x,y,true)){
+                currentState=SETTINGS;
+                drawSettingsScreen();
+            }else lastSec=-1;
         }else if(currentState==DATE_CLOCK || currentState==SIMPLE_CLOCK){
             stopGif();
             runningGif=false;
@@ -624,6 +706,7 @@ void loop() {
             handleTouch(x,y);
         }
     }
+    if(currentState!=CLOCK && currentState!=DATE_CLOCK && currentState!=SIMPLE_CLOCK)clockTaps.pending=false;
     // Resolve the timeout before deciding which face to redraw this frame.
     if(currentState!=CLOCK && currentState!=DATE_CLOCK && currentState!=SIMPLE_CLOCK &&
        millis()-lastTouchTime>SETTINGS_INACTIVITY_TIMEOUT){
@@ -636,6 +719,8 @@ void loop() {
     const bool simple=currentState==SIMPLE_CLOCK;
     if(currentState!=CLOCK && !simple && runningGif) { stopGif(); runningGif=false; }
 
+    if(currentState==TOOL_SETUP && TimeTools::refresh())repaint=true;
+    if(currentState==WORLD_SETUP && WorldTime::refresh())repaint=true;
     if(currentState==MONTH_CALENDAR && refreshCalendar()) repaint=true;
 
     if(dateOnly){
@@ -660,7 +745,9 @@ void loop() {
         if(getLocalTime(&ti,10)){
             const bool visible=hasClockEvent(ti);
             const unsigned long now=millis();
-            if(ti.tm_sec!=lastSec || visible!=compactDate ||
+            const unsigned toolInterval=TimeTools::isFace(clockFaceIndex)
+                ?TimeTools::frameInterval(clockFaceIndex-TimeTools::firstFace):1000;
+            if(ti.tm_sec!=lastSec || visible!=compactDate || (toolInterval<1000 && now-lastAnimationFrame>=toolInterval) ||
                (animated && now-lastAnimationFrame>=MatrixClock::interval)){
                 compactDate=visible;
                 if(animated){
@@ -672,6 +759,11 @@ void loop() {
                     else MatrixClock::draw(ti,visible,now);
                     lastAnimationFrame=now;
                 }else if(clockFaceIndex==CalendarClock::face || weatherCalendar)CalendarClock::draw(ti,visible,weatherCalendar);
+                else if(TimeTools::isFace(clockFaceIndex)){
+                    TimeTools::draw(clockFaceIndex-TimeTools::firstFace,true);
+                    lastAnimationFrame=now;
+                }
+                else if(clockFaceIndex==WorldTime::face)WorldTime::draw(visible);
                 else if(ModernClock::active(clockFaceIndex))ModernClock::draw(clockFaceIndex,ti,visible);
                 else if(clockFaceIndex)drawWeatherClock(clockFaceIndex,ti,visible);
                 else drawDateClock(ti,visible);
@@ -738,9 +830,7 @@ void loop() {
 
                     drawWeatherSection();
                     drawDateAndWeek( &ti );
-                    drawSettingsIcon( TFT_SKYBLUE );
-                    drawWifiIndicator();
-                    drawUpdateIndicator();
+                    drawSettingsIcon();
                 }
 
                 updateHands( ti.tm_hour, ti.tm_min, ti.tm_sec );
@@ -755,11 +845,10 @@ void loop() {
                 handleNamedayUpdate();
                 handleHolidayUpdate();
                 drawDateAndWeek( &ti );
-                drawSettingsIcon( TFT_SKYBLUE );
-                drawWifiIndicator();
-                drawUpdateIndicator();
+                drawSettingsIcon();
             }
             if(updateEventBanner(ti,repaint))repaint=true;
+            if(repaint){drawWifiIndicator();TimeTools::shortcuts();}
         }
         if ( millis() - lastWeatherUpdate > WEATHER_UPDATE_INTERVAL ) {
             if ( WiFi.status() == WL_CONNECTED && cityName != "" ) {
@@ -784,7 +873,8 @@ void loop() {
 
             // If an update is available, force icon redraw
             if ( updateAvailable && currentState == CLOCK ) {
-                drawUpdateIndicator();  // Show icon immediately
+                drawWifiIndicator();
+                repaint=true;
             }
 
             // If an update is available and mode is AUTO
@@ -805,7 +895,20 @@ void loop() {
             Serial.println("Clock GIF unavailable. Tap forecast to retry.");
         }
     }
-    if (repaint) presentDisplay();
+    // Start the timer after any blocking weather fetch. Keep the sprite clean.
+    if(faceJustInstalled){
+        showFaceInstalled(installedFaceName);
+        noticeStart=millis();
+        repaint=true;
+    }
+    if(installedFaceName && millis()-noticeStart>=1800UL){
+        installedFaceName=nullptr;
+        repaint=true;
+    }
+    if(repaint){
+        if(installedFaceName)presentBelowFaceNotice();
+        else presentDisplay();
+    }
     else if(gifChanged) presentGif();
     delay( 4 );
 }

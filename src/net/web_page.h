@@ -27,6 +27,13 @@ static const char clockPage[] PROGMEM=R"CLOCK(<!doctype html>
 <label>Choose a GIF<input type="file" id="file" name="gif" required accept=".gif,image/gif"></label>
 <small>Smaller GIFs are welcome. Maximum 320 × 240 pixels. Uploads replace the previous custom GIF. All 18 built-ins stay available.</small>
 <button disabled>Upload to clock</button><output></output></form>
+<form id="soundForm" style="grid-column:1/-1">
+<h2>Alarm sound</h2>
+<p id="soundHardware"></p>
+<label>Daily alarm sound<select id="soundChoice"></select></label>
+<div class="actions"><button>Save sound</button><button type="button" id="listen">Preview in browser</button></div>
+<output aria-live="polite"></output>
+</form>
 <form id="notifyKeys" style="grid-column:1/-1">
 <h2>Notification API</h2>
 <p>Use X-Notify-Token for POST /api/notify. The token survives restarts and can only send notifications. Use trusted Wi-Fi only.</p>
@@ -220,8 +227,34 @@ notes.onsubmit=e=>{
  e.preventDefault();const text=draft.value.trim();
  if(text)change(editing<0?items.findIndex(r=>!r.text):editing,'save',{text,...previewBits(text)});
 };
+let patterns=[],previewContext;
+const soundForm=el('soundForm'),soundChoice=el('soundChoice');
+el('listen').onclick=async()=>{
+ try{
+  const pattern=patterns[soundChoice.selectedIndex];
+  if(previewContext && previewContext.state!=='closed')await previewContext.close();
+  if(!pattern || !pattern.pulses){say(soundForm,'Silent keeps the on-screen alert.');return}
+  const ctx=previewContext=new AudioContext();
+  await ctx.resume();
+  for(let cycle=0;cycle<2;cycle++)for(let i=0;i<pattern.pulses;i++){
+   const osc=ctx.createOscillator(),gain=ctx.createGain();
+   const t=ctx.currentTime+(cycle*pattern.period+i*pattern.spacing)/1000,end=t+pattern.duration/1000;
+   osc.type='square';osc.frequency.value=pattern.hz;
+   gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.035,t+.005);
+   gain.gain.setValueAtTime(.035,end-.005);gain.gain.linearRampToValueAtTime(0,end);
+   osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(end);
+  }
+  setTimeout(()=>{if(ctx.state!=='closed')ctx.close()},2*pattern.period+100);
+  say(soundForm,'Previewing '+pattern.name+' on this device.');
+ }catch(e){say(soundForm,'Audio preview unavailable in this browser.',true)}
+};
 async function load(){
  const s=JSON.parse(await api('/state'));
+ patterns=s.sounds||[];
+ soundForm.hidden=!patterns.length;
+ soundChoice.replaceChildren(...patterns.map((p,i)=>new Option(p.name,i)));
+ soundChoice.value=String(s.alarmSound??0);
+ el('soundHardware').textContent=s.buzzer?'Applies to all three daily alarms. Timer sound stays unchanged.':'No buzzer pin configured. The clock displays visual alerts only. You can preview and save a sound here.';
  el('location').textContent=s.city||'Location not set';
  for(const k of ['temp','wind','press'])weather.elements[k].value=s[k];
  country.replaceChildren(new Option('Keep current location',''));
@@ -288,6 +321,10 @@ async function keyAction(action){
 generate.onclick=()=>keyAction('generate');
 revoke.onclick=()=>keyAction('revoke');
 submit(login,async()=>{token=el('code').value;await load();edit(-1);await change();await updateEvents();login.hidden=true;el('panels').hidden=false;el('code').value='';say(login,'');await keyAction('status')});
+submit(soundForm,async()=>{
+ const msg=await api('/alarm-sound',new URLSearchParams({sound:soundChoice.value}));
+ say(soundForm,msg);
+});
 submit(weather,async()=>{const msg=await api('/weather',new URLSearchParams(new FormData(weather)));await load();say(weather,msg)});
 submit(upload,async()=>{
  if(!clip)throw Error('Select a valid GIF first.');

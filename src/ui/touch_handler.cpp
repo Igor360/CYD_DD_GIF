@@ -180,7 +180,7 @@ void handleTouch( int x, int y ) {
                 break;
             }
             // WiFi + update icon bounding box — jump directly to FIRMWARE screen (only when update icon is visible)
-            if ( updateAvailable && x >= 295 && x <= 325 && y >= 10 && y <= 30 ) {
+            if ( updateAvailable && x >= 282 && x < 320 && y >= 0 && y < 32 ) {
                 currentState = FIRMWARE_SETTINGS;
                 drawFirmwareScreen();
 

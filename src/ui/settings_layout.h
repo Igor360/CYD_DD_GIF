@@ -5,8 +5,10 @@ struct Box {
     constexpr bool hit(int a,int b) const {return a>=x&&a<x+w&&b>=y&&b<y+h;}
 };
 constexpr Box back{6,5,68,34},help{246,5,68,34};
-constexpr Box faces{6,45,308,40};
-constexpr Box tile(int i){return {6+157*(i%2),91+49*(i/2),151,44};}
+constexpr Box grid(int i){return {5+105*(i%3),42+49*(i/3),100,46};}
+constexpr Box faces=grid(0),world=grid(1);
+constexpr Box tile(int i){return grid(i+5);}
+constexpr Box tool(int i){return grid(i+2);}
 constexpr Box faceTile(int i){return {6+157*(i%2),46+48*(i/2),151,43};}
 constexpr Box unit(int i){return {6+(i/2)*104+(i%2)*51,89,48,33};}
 constexpr Box coords{226,128,87,33};

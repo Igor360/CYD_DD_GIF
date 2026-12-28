@@ -11,11 +11,12 @@
 #include "../ui/display_output.h"
 extern bool      isWhiteTheme;
 extern int       themeMode;
-extern uint16_t  blueDark;
+extern uint16_t  blueDark,blueLight,yellowLight;
+extern bool isDigitalClock;
 extern uint16_t  yellowDark;
 extern bool      updateAvailable;
 
-static constexpr float DEGTORAD_ICONS = ( float )( PI / 180.0 );
+
 
 // ---------------------------------------------------------------------------
 
@@ -349,41 +350,69 @@ void drawMoonPhaseIcon( int mx, int my, int r, int phase, uint16_t textColor, ui
     }
 }
 
+static uint16_t gradientRow(uint16_t colorTop,uint16_t colorBottom,int i,int h){
+    uint8_t r1 = ( colorTop >> 11 ) & 0x1F;
+    uint8_t g1 = ( colorTop >> 5 ) & 0x3F;
+    uint8_t b1 = colorTop & 0x1F;
+
+    uint8_t r2 = ( colorBottom >> 11 ) & 0x1F;
+    uint8_t g2 = ( colorBottom >> 5 ) & 0x3F;
+    uint8_t b2 = colorBottom & 0x1F;
+
+    float ratio = ( float )i / h;
+    uint8_t r = r1 + ( r2 - r1 ) * ratio;
+    uint8_t g = g1 + ( g2 - g1 ) * ratio;
+    uint8_t b = b1 + ( b2 - b1 ) * ratio;
+
+    uint16_t color = ( r << 11 ) | ( g << 5 ) | b;
+    return color;
+}
+
 void drawWifiIndicator() {
-    int wifiStatus = WiFi.status();
-    uint16_t color = wifiStatus == WL_CONNECTED ? TFT_GREEN : TFT_RED;
-    tft.fillCircle( 305, 20, 4, color );
+    // Restore the original dashboard pixels when signal strength or OTA status changes.
+    const bool light=themeMode==THEME_WHITE || themeMode==THEME_YELLOW;
+    const int shift=isDigitalClock?0:-9;
+    for(int y=9+shift;y<=25+shift;++y){
+        uint16_t color=getBgColor();
+        if(themeMode==THEME_BLUE)color=gradientRow(blueDark,blueLight,y,240);
+        if(themeMode==THEME_YELLOW)color=gradientRow(yellowDark,yellowLight,y,240);
+        tft.drawFastHLine(286,y,32,color);
+        if(!isDigitalClock && y>=15)tft.drawFastHLine(286,y,14,getBgColor());
+    }
+    const bool online=WiFi.status()==WL_CONNECTED;
+    const int rssi=online?WiFi.RSSI():-100;
+    const int bars=!online?0:rssi>=-60?3:rssi>=-75?2:1;
+    const uint16_t ink=light?TFT_BLACK:TFT_WHITE;
+    const uint16_t muted=0x632c;
+    const int x=updateAvailable?296:302;
+    // Three single-pixel arcs and a central dot in a 15 x 12 footprint.
+    for(int i=1;i<=3;++i){
+        const int r=3*i+1;
+        for(int dx=-3*r/4;dx<=3*r/4;++dx){
+            int dy=lroundf(sqrtf(r*r-dx*dx));
+            tft.drawPixel(x+dx,22+shift-dy,i<=bars?ink:muted);
+        }
+    }
+    tft.fillCircle(x,22+shift,1,online?ink:muted);
+    if(!online)tft.drawLine(x-6,11+shift,x+6,23+shift,light?0x9000:0xfb8e);
+    if(updateAvailable){
+        tft.drawLine(309,16+shift,313,12+shift,ink);
+        tft.drawLine(313,12+shift,317,16+shift,ink);
+        tft.drawFastVLine(313,12+shift,11,ink);
+    }
 }
 
-// Update available indicator — upward triangle + stem, offset 4 px right of WiFi circle
-void drawUpdateIndicator() {
-    if ( !updateAvailable ) {
-        return;
-    }
-
-    // Erase previous icon footprint before drawing (handles redraws without a prior fillScreen)
-    tft.fillRect( 310, 14, 10, 12, getBgColor() );
-
-    int iconX = 313;  // 4 px gap from WiFi circle right edge (x=309)
-    int iconY = 15;   // Centres the 10px-tall icon at y=20 (matching WiFi circle centre)
-
-    // Upward-pointing filled triangle (6 px wide, 5 px tall — less pointy)
-    tft.fillTriangle( iconX, iconY + 5, iconX + 3, iconY, iconX + 6, iconY + 5, TFT_GREEN );
-    // Stem extending down from triangle base (centred, 2 px wide, 5 px tall)
-    tft.fillRect( iconX + 2, iconY + 5, 2, 5, TFT_GREEN );
-}
-
-void drawSettingsIcon( uint16_t color ) {
-    int ix = 300, iy = 220;
-    int rIn = 3, rMid = 6, rOut = 8;
-    tft.fillCircle( ix, iy, rMid, color );
-    tft.fillCircle( ix, iy, rIn, getBgColor() );
-    for ( int i = 0; i < 8; i++ ) {
-        float a = i * 45 * DEGTORAD_ICONS;
-        float aL = a - 0.2;
-        float aR = a + 0.2;
-        tft.fillTriangle( ix + cos( aL ) * rMid, iy + sin( aL ) * rMid, ix + cos( aR ) * rMid, iy + sin( aR ) * rMid, ix + cos( a ) * rOut, iy + sin( a ) * rOut, color );
-    }
+void drawSettingsIcon() {
+    const uint16_t ink=(themeMode==THEME_WHITE || themeMode==THEME_YELLOW)?TFT_BLACK:TFT_WHITE;
+    // Transparent, symmetric 15 px outline. Keep the original large touch target.
+    static constexpr uint16_t gear[]={
+        0x01c0,0x0140,0x1a2c,0x2412,0x2002,
+        0x11c4,0x6223,0x4221,0x6223,0x11c4,
+        0x2002,0x2412,0x1a2c,0x0140,0x01c0,
+    };
+    for(int y=0;y<15;y++)
+        for(int x=0;x<15;x++)
+            if(gear[y] & (1u<<x))tft.drawPixel(295+x,211+y,ink);
 }
 
 void drawArrowBack( int x, int y, uint16_t color ) {
@@ -412,21 +441,7 @@ void drawArrowUp( int x, int y, uint16_t color ) {
 
 void fillGradientVertical( int x, int y, int w, int h, uint16_t colorTop, uint16_t colorBottom ) {
     for ( int i = 0; i < h; i++ ) {
-        uint8_t r1 = ( colorTop >> 11 ) & 0x1F;
-        uint8_t g1 = ( colorTop >> 5 ) & 0x3F;
-        uint8_t b1 = colorTop & 0x1F;
-
-        uint8_t r2 = ( colorBottom >> 11 ) & 0x1F;
-        uint8_t g2 = ( colorBottom >> 5 ) & 0x3F;
-        uint8_t b2 = colorBottom & 0x1F;
-
-        float ratio = ( float )i / h;
-        uint8_t r = r1 + ( r2 - r1 ) * ratio;
-        uint8_t g = g1 + ( g2 - g1 ) * ratio;
-        uint8_t b = b1 + ( b2 - b1 ) * ratio;
-
-        uint16_t color = ( r << 11 ) | ( g << 5 ) | b;
-        tft.drawFastHLine( x, y + i, w, color );
+        tft.drawFastHLine(x,y+i,w,gradientRow(colorTop,colorBottom,i,h));
     }
 }
 

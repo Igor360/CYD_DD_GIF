@@ -142,9 +142,9 @@ void drawDateAndWeek( const struct tm *ti ) {
             tft.setTextColor( TFT_SKYBLUE, getBgColor() );
         }
         String label=cityName;
-        int font=tft.textWidth(label,2)>120 ? 1 : 2;
-        if(tft.textWidth(label,font)>120) label=label.substring(0,17)+"...";
-        tft.drawString(label,clockX,211,font);
+        int font=tft.textWidth(label,2)>112 ? 1 : 2;
+        if(tft.textWidth(label,font)>112) label=label.substring(0,15)+"...";
+        tft.drawString(label,clockX,218,font);
     }
 
     // The date panel is cleared above. Leave the area below the city blank.
@@ -226,26 +226,18 @@ void drawDigitalClock( int h, int m, int s ) {
     }
     tft.setTextFont( 0 );  // clear free font, restore default
 
-    // AM/PM indicator — only in 12h mode.
-    // Fixed X: 4 px to the right of the widest time string ("12:59"), so the dot never
-    // shifts when the display is only 3 digits wide.
-    // AM circle: top of circle = top of main digits (clockY - fh7/2).
-    // PM circle: bottom of circle = bottom of main digits (clockY + fh7/2).
-    // Circles are only redrawn when isPM changes (or a full redraw is forced) to avoid
-    // the every-second erase/redraw touching the HH:MM glyph area and causing flicker.
-    const int circR = 5;
-    // Clamp so the circle never clips the right screen edge when the font is wide.
-    const int circX = min( clockX + maxTimeW / 2 + circR + 4, ( int )tft.width() - circR - 1 );
-    const int amY   = clockY - fh7 / 2 + circR;
-    const int pmY   = clockY + fh7 / 2 - circR;
-    static bool prevIsPM = !isPM;  // initialise to opposite so first call always draws
-    if ( forceClockRedraw || isPM != prevIsPM ) {
-        tft.fillCircle( circX, amY, circR, bgColor );
-        tft.fillCircle( circX, pmY, circR, bgColor );
-        if ( is12hFormat ) {
-            tft.fillCircle( circX, isPM ? pmY : amY, circR, TFT_ORANGE );
+    // A 12 px label fits in the margin beside the widest 140 px time.
+    static int previousPeriod=-1;
+    const int period=is12hFormat?(isPM?1:0):-1;
+    if(forceClockRedraw || period!=previousPeriod){
+        const int left=clockX+maxTimeW/2;
+        const int y=clockY+fh7/2-7;
+        tft.fillRect(left,y-6,tft.width()-left,12,bgColor);
+        if(is12hFormat){
+            tft.setTextColor(clockColor,bgColor);
+            tft.drawString(isPM?"PM":"AM",(left+tft.width())/2,y,1);
         }
-        prevIsPM = isPM;
+        previousPeriod=period;
     }
 
     forceClockRedraw = false;   // consumed — reset so guards fire only on real changes

@@ -37,12 +37,17 @@ void beginDisplay(bool flipped) {
     panel.fillScreen(TFT_BLACK);
 }
 
-void presentDisplay() {
+static void presentFromRow(int top) {
     panel.startWrite();
-    panel.setAddrWindow(0, 0, 320, 240);
-    stream332(pixels, 320 * 240);
+    panel.setAddrWindow(0, top, 320, 240-top);
+    stream332(pixels+320*top, 320*(240-top));
     panel.endWrite();
 }
+
+void presentDisplay() { presentFromRow(0); }
+
+// Keep the installed notice on the panel while the clock updates underneath.
+void presentBelowFaceNotice() { presentFromRow(faceNoticeHeight); }
 
 void panelTest(bool throughCanvas) {
 #if CYD_PANEL_TEST

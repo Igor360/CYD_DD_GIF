@@ -8,7 +8,7 @@ A "desk ornament" using the infamous Cheap Yellow Display to show time, date, mo
 
 ## Supported display
 
-Version **3.0.9** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
+Version **3.0.11** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
 
 The project uses TFT_eSPI with `ST7789_DRIVER`, RGB color order and a 20 MHz HSPI display clock. The native panel size is 240 × 320 pixels. The firmware rotates it to **320 × 240 landscape**. Keep the native width and height in [include/User_Setup.h](include/User_Setup.h). PlatformIO loads this file for both the firmware and TFT_eSPI.
 
@@ -63,11 +63,11 @@ After installing, the device will detect it is a first-time run and show the WiF
 
 Or, tap "Other" and enter the SSID and password of the network.
 
-When connected, the green dot at the top right of the display will be shown as confirmation.
+The dashboard Wi-Fi icon shows signal strength with one to three lit arcs. A red slash means disconnected. Tap the gear at the bottom right for Settings.
 
 ## On-screen tap guide
 
-Tap the dashboard gear, then tap **? Guide** in the upper-right corner of Settings. Tap any box on the miniature dashboard to see what that area does. The guide does not trigger the actual action. Use **Next** and **Previous** to explore the clock views, weather, calendar, to-dos, events and web controls. **Close** returns to Settings at the same scroll position. The guide also closes after three minutes of inactivity.
+Open **Settings → Guide** from the dashboard gear or by tapping the time on another face. Pick a topic or explore **Dashboard map** to see what each area does without triggering its action. Use **Previous** and **Next** to browse, **Topics** to return to the menu and **Close** to return to Settings.
 
 ## Touch controls
 
@@ -85,12 +85,12 @@ All settings are retained across power up and restarts of the device.
 
 When using the digital clock face:
 - Tapping the `HH:MM` toggles between 24 and 12 hour display.
-- When in 12 hour display, AM and PM is indicated by an orange dot to the right of the minutes; top for AM, bottom for PM.
+- In 12-hour mode, **AM** or **PM** appears beside the minutes. Switching to 24-hour mode hides the label.
 - Tapping the seconds area toggles showing or hiding seconds.
 
 ## Updates
 
-Availability of a firmware update is indicated by an "up arrow" icon to the right of the WiFi connected dot at the top right.
+Availability of a firmware update is indicated by an "up arrow" icon to the right of the Wi-Fi signal icon at the top right.
 
 When shown, tapping the arrow will take your directly to the FIRMWARE options screen as a shortcut. 
 
@@ -112,6 +112,28 @@ It has been completely refactored for maintainability and ease of feature additi
 ---
 
 # Release Notes
+
+## Alarm, timer and stopwatch
+
+Enabled alarms show animated gold bells. The timer shows an hourglass, the percentage remaining and a shrinking bar. The stopwatch dial makes one turn every ten seconds, and the lower bar tracks the current minute. Pausing freezes both timing displays.
+
+Use the three icons above the dashboard clock or open their tiles in Settings. All three also appear under **Watch Faces**. Each tool shares its state across the dashboard, Settings and its own face.
+
+- **Alarm** uses local time. Tap any of the three times to edit it. Each daily alarm has its own ON/OFF button. All three settings survive restart. The previous single alarm is kept as alarm 1.
+- **Timer** counts down from five minutes by default. Set hours, minutes and seconds before starting. Reset stops the countdown and restores the configured duration. While stopped and reset, open **Templates** to load a duration. The four defaults are 5, 10, 15 and 30 minutes. To save a custom duration, set it on Timer, open Templates, tap **Replace** beside a slot and confirm. Saved templates survive restart. While running or paused, use **+1 min** to extend the countdown.
+- **Stopwatch** keeps running when you tap **Split**. **History** shows the latest 20 cumulative readings, newest first, four per page. Use **Newer** and **Older** to browse. Reset and restart preserve saved splits. To delete them, tap **Clear all** and then **Confirm?**.
+
+The timer and stopwatch run across screen changes and reset on reboot. Alerts wake the display and remain visible until you tap **Dismiss**. They are visual by default. For an attached passive buzzer, define `CLOCK_BUZZER_PIN` with the connected GPIO in PlatformIO build flags. The clock checks alerts in its main loop, so blocking network calls can delay them.
+
+## v3.0.11
+
+The Alarm, Timer and Stopwatch headers show the current time in green. In the local web UI, open **Alarm sound**, choose a pattern, try **Preview in browser**, then select **Save sound**. All three daily alarms share the saved sound. Silent leaves the visual alert active. The timer keeps its classic beep. Browser preview uses your phone or computer speakers and does not test the clock hardware.
+
+## v3.0.10
+
+Open **Settings → World Time** or double-tap the time within 360 ms. The overview shows the saved cities and their current times. Tap **Edit** and use the arrows to choose three cities. **Save** keeps your current face. **Save & use** makes World Time your main face. **Back** discards edits. You can also select **World Time** under **Watch Faces**.
+
+The face shows your local clock and three city clocks with their local dates. Sun icons indicate 06:00–17:59 local time and moons indicate the remaining hours. Each track shows progress through that city’s day. It follows your 12/24-hour preference and leaves Regional and weather settings unchanged. The 34 choices include UTC. Offline offsets cover 2025–2040 using the bundled time zone snapshot. Run `python3 scripts/world_zones.py` with updated system tzdata to regenerate before rebuilding if rules change.
 
 ## v3.0.9
 
@@ -298,11 +320,13 @@ From the dashboard tap the date, then Notes. Tap the checkbox to toggle completi
 
 ### Remembered watch face
 
-Use **Next** and **Prev** to browse the two pages. Tap a face to save and open it immediately. Back leaves your selection unchanged. The clock restores your main face after restart and when you leave Settings. To return to the original layout, choose **Dashboard**. The GIF selection is stored separately.
+Tap the page arrow to cycle through the three pages. Tap a face to save and open it immediately. A check mark and a confirmation such as **Modern Planner installed** appear for 1.8 seconds. Back leaves your selection unchanged. The clock restores your main face after restart and when you leave Settings. To return to the original layout, choose **Dashboard**. The GIF selection is stored separately.
 
 ### Clock and date only
 
 Select **Clock & date** for a centered clock in your configured analog or digital style. Tap the time to open Settings. Tap an event banner to hide it.
+
+On **Calendar**, **Weather Calendar**, **Matrix Calendar**, **Modern Planner** and **Matrix Planner**, tap the month grid or date heading to open the full Calendar at the current month. Back returns to your selected face. Forecast cards still open hourly weather.
 
 ### Modern Planner and Modern Outlook
 
@@ -408,7 +432,7 @@ The dashboard temperature and the **Now** line at the bottom of the week screen 
  
 When you open a forecast from a watch face, **Week → Back** returns to that face. The inactivity timeout returns there too.
 
-Tap **List** below the hourly graph or on the **Now** screen to compare six hours at a time. **Earlier** and **Later** move by six hours. Tap a row for details, then **List** to return. **Graph** opens the chart at the selected hour. Dashes indicate missing readings.
+Tap **List** below the hourly graph or on the **Now** screen to compare six hours at a time. **Feels** shows the hourly apparent temperature in the same unit as **Temp**. The **Now** row shows the current feels-like temperature. **Earlier** and **Later** move by six hours. Tap a row for details, then **List** to return. **Graph** opens the chart at the selected hour. Dashes indicate missing readings.
  
 ![Hourly forecast example](doc/images/hourly-list.png)
 

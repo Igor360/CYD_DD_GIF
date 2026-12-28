@@ -580,22 +580,49 @@ static void symbol(int id,int x,int y,uint16_t c){
 void drawSettingsScreen(){
     using namespace SettingsUI;
     header("Settings");
-    button(help,"?  Guide");
-    button(faces,"Watch Faces  >",true);
-    const char *names[]={"Wi-Fi","Weather","Regional","Graphics","Firmware","Calibrate"};
-    for(int i=0;i<6;i++){
-        auto b=tile(i);
-        tft.fillRoundRect(b.x,b.y,b.w,b.h,10,panelColor());
-        symbol(i,b.x+24,b.y+22,i==5&&!light()?0xff28:accent());
-        text(names[i],b.x+86,b.y+22,ink(),panelColor());
-        text(">",b.x+138,b.y+22,accent(),panelColor());
+    const char *names[]={"Watch Faces","World Time","Alarm","Timer","Stopwatch",
+                         "Wi-Fi","Weather","Regional","Graphics","Firmware","Calibrate","Guide"};
+    for(int i=0;i<12;i++){
+        auto b=grid(i);
+        int x=b.x+50,y=b.y+15;
+        tft.fillRoundRect(b.x,b.y,b.w,b.h,8,panelColor());
+        if(i==0){
+            tft.drawRoundRect(x-8,y-8,17,17,4,accent());
+            tft.drawFastVLine(x,y-4,5,accent());
+            tft.drawFastHLine(x,y,5,accent());
+            tft.fillRect(x-4,y-11,9,2,accent());
+            tft.fillRect(x-4,y+10,9,2,accent());
+        }else if(i==1)symbol(2,x,y,accent());
+        else if(i<5)TimeTools::icon(i-2,x,y,accent());
+        else if(i==7){
+            tft.drawCircle(x,y-3,7,accent());tft.fillCircle(x,y-3,2,accent());
+            tft.drawLine(x-6,y+1,x,y+10,accent());tft.drawLine(x+6,y+1,x,y+10,accent());
+        }else if(i==11){
+            tft.drawCircle(x,y,10,accent());
+            text("?",x,y,accent(),panelColor());
+        }else symbol(i-5,x,y,accent());
+        text(names[i],x,b.y+36,ink(),panelColor(),2,96);
     }
 }
+// Paint above both GIF regions. The next full sprite transfer restores the clock.
+void showFaceInstalled(const char *name){
+    const uint16_t bg=0x0249, mint=0x5756;
+    panel.fillRect(0,0,320,faceNoticeHeight,0x0843);
+    panel.fillRoundRect(26,6,268,44,10,bg);
+    panel.drawLine(39,30,44,35,mint);
+    panel.drawLine(44,35,54,24,mint);
+    panel.setFreeFont(nullptr);
+    panel.setTextSize(1);
+    panel.setTextDatum(MC_DATUM);
+    panel.setTextColor(TFT_WHITE,bg);
+    panel.drawString(String(name)+" installed",170,28,2);
+}
+
 void drawWatchFaces(int page,int selected,bool failed){
     using namespace SettingsUI;
     namespace F=FaceNavigation;
     header(failed?"Save failed":"Watch Faces");
-    button(help,page==0?"Next >":"< Prev");
+    button(help,String(page+1)+"/"+String(F::pages)+"  >");
     for(int i=0;i<F::perPage;i++){
         int n=page*F::perPage+i;
         if(n>=F::count)break;

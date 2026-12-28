@@ -1,3 +1,5 @@
+#include "../ui/time_tools.h"
+#include "../ui/alarm_sound.h"
 #include "../data/events.h"
 #include "../data/notes.h"
 #include "clock_web.h"
@@ -235,6 +237,17 @@ void state() {
     if(!check())return;
     JsonDocument doc;
     doc["city"]=cityName;
+    doc["alarmSound"]=TimeTools::alarmSound();
+    doc["buzzer"]=AlarmSound::available;
+    for(const auto &pattern:AlarmSound::patterns){
+        auto item=doc["sounds"].add<JsonObject>();
+        item["name"]=pattern.name;
+        item["hz"]=pattern.hz;
+        item["duration"]=pattern.duration;
+        item["spacing"]=pattern.spacing;
+        item["period"]=pattern.period;
+        item["pulses"]=pattern.pulses;
+    }
     doc["temp"]=int(weatherUnitF);
     doc["wind"]=int(weatherUnitMph);
     doc["press"]=int(weatherUnitInHg);
@@ -376,6 +389,13 @@ void clockWebPoll(){
         web.on("/api/notify",HTTP_POST,[]{pushNotification(false);});
         web.on("/api/notify/verify",HTTP_POST,[]{pushNotification(true);});
         web.on("/state",HTTP_GET,state);
+        web.on("/alarm-sound",HTTP_POST,[]{
+            if(!check())return;
+            int id=indexArg("sound",AlarmSound::count);
+            if(id<0)return reply(400,"Choose an alarm sound.");
+            if(!TimeTools::setAlarmSound(id))return reply(500,"Could not save alarm sound.");
+            reply(200,"Saved for all three daily alarms.");
+        });
         web.on("/events",HTTP_GET,listEvents);
         web.on("/events",HTTP_POST,saveEvent);
         web.on("/notes",HTTP_GET,listNotes);
