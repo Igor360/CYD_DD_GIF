@@ -167,7 +167,7 @@ void drawCalendar(){
         if(noteError)tft.drawString(noteError,160,19,2);
         else {
             tft.drawString("To-dos & notes",160,19,4);
-            drawFlag(277,9,32,10,swap);
+            // drawFlag(277,9,32,10,swap);
         }
         Notes::Item item{};
         for(int i=0;i<Notes::capacity;i++){
