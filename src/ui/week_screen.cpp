@@ -32,6 +32,11 @@ void draw(){
     auto label=[&](String text,int x,int y,uint16_t c){
         tft.setTextColor(c,bg);tft.drawString(text,x,y,2);
     };
+    auto footerButton=[&](int center,int width,const char *title,bool enabled){
+        const uint16_t color=enabled?accent:grid;
+        tft.drawRoundRect(center-width/2,205,width,31,6,color);
+        label(title,center,221,color);
+    };
     const char *unit=weatherUnitF?"F":"C";
     if(!weekly.ready || !initialWeatherFetched){
         label("Forecast unavailable",160,94,fg);
@@ -95,14 +100,14 @@ void draw(){
         label(String("Sunset ")+d.sunset,240,185,accent);
         tft.drawFastHLine(8,201,304,grid);
         if(showingNow){
-            label("Week",52,221,fg);
-            label("Graph",160,221,accent);
-            label("List",268,221,accent);
+            footerButton(52,100,"Week",true);
+            footerButton(160,100,"Graph",true);
+            footerButton(268,100,"List",true);
             return;
         }
-        label(hourlyList?"List":"Graph",52,221,fg);
-        label("-1 hour",160,221,selected||hour?accent:grid);
-        label("+1 hour",268,221,selected<6||hour<23?accent:grid);
+        footerButton(52,100,hourlyList?"List":"Graph",true);
+        footerButton(160,100,"-1 hour",selected||hour);
+        footerButton(268,100,"+1 hour",selected<6||hour<23);
         return;
     }
     const uint16_t colors[]={accent,blue,uint16_t(light?0x780e:0xfcbf),uint16_t(light?0x9200:0xff46)};
@@ -145,10 +150,10 @@ void draw(){
             }
         }
         tft.drawFastHLine(6,201,308,grid);
-        label("Week",40,221,fg);
-        label("Graph",120,221,accent);
-        label("Earlier",200,221,first?accent:grid);
-        label("Later",280,221,first+pageHours<24?accent:grid);
+        footerButton(40,76,"Week",true);
+        footerButton(120,76,"Graph",true);
+        footerButton(200,76,"Earlier",first);
+        footerButton(280,76,"Later",first+pageHours<24);
         return;
     }
     label(d.date,54,14,fg);
@@ -249,11 +254,10 @@ void draw(){
     tft.drawRoundRect(213,172,101,27,6,accent);
     label("Details >",263,185,accent);
     tft.drawFastHLine(8,201,304,grid);
-    label("Week",40,221,fg);
-    tft.drawRoundRect(82,205,76,31,6,accent);
-    label("List",120,221,accent);
-    label("Prev day",200,221,selected?accent:grid);
-    label("Next day",280,221,selected<6?accent:grid);
+    footerButton(40,76,"Week",true);
+    footerButton(120,76,"List",true);
+    footerButton(200,76,"Prev day",selected);
+    footerButton(280,76,"Next day",selected<6);
 }
 }
 void openWeek(int day){metric=Metric::Temperature;hourlyList=showingNow=details=false;selected=(day>=0&&day<7)?day:-1;hour=12;draw();}
