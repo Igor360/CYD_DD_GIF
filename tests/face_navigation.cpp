@@ -1,16 +1,23 @@
-#include <initializer_list>
 #include "../src/ui/face_navigation.h"
+#include "../src/ui/settings_layout.h"
 #include <cassert>
+using namespace FaceNavigation;
 int main(){
-    int face=0;
-    for(int expected : {11,12,1,2,3,4,5,6,7,8,13,9,10,-1}){
-        face=FaceNavigation::next(face,160,30);
-        assert(face==expected);
+    static_assert(count==16 && pages==2,"Keep all watch faces available");
+    for(int id=dashboard;id<=13;++id){
+        int i=indexOf(id);
+        assert(faces[i].id==id && faces[i].name[0]);
+        auto b=SettingsLayout::faceTile(i%perPage);
+        assert(b.hit(b.x+75,b.y+21));
+        assert(validated(id)==id);
     }
-    face=0;
-    for(int expected : {4,13,9,10,-1}){
-        face=FaceNavigation::next(face,275,35);
-        assert(face==expected);
-    }
-    for(int i=0;i<=13;++i)assert(FaceNavigation::next(i,160,180)==-1);
+    assert(validated(100)==dashboard);
+    assert(cityHit(dashboard,230,211,false));
+    assert(!cityHit(dashboard,270,211,false));
+    assert(!cityHit(dashboard,230,193,false));
+    assert(cityHit(ModernClock::outlook,63,80,true));
+    assert(!cityHit(ModernClock::outlook,63,114,true));
+    assert(cityHit(MatrixClock::forecastFace,220,13,false));
+    assert(!cityHit(MatrixClock::forecastFace,220,51,false));
+    assert(!cityHit(animation,230,211,false));
 }

@@ -153,6 +153,18 @@ bool   lookupCityGeonames( String cityName, String countryHint );
 String obfuscatePassword( const String &plain );
 String syncRegion();
 // ---------------------------------------------------------------------------
+static void confirmManualLocation(){
+    showBusy("Saving location");
+    // Opening the city picker alone must not disable automatic sync.
+    if(regionAutoMode){
+        regionAutoMode=false;
+        prefs.begin("sys",false);
+        prefs.putBool("regionAuto",false);
+        prefs.end();
+    }
+    applyLocation();
+}
+
 void handleTouch( int x, int y ) {
     switch ( currentState ) {
         case MONTH_CALENDAR:
@@ -530,7 +542,7 @@ void handleTouch( int x, int y ) {
             }
             else if ( SL::action.hit(x,y) ) {
                 if ( regionAutoMode ) {
-                    drawSyncOverlay( "Syncing...", false );
+                    showBusy("Syncing location");
                     String syncErr = syncRegion();
                     if ( syncErr.isEmpty() ) {
                         drawSyncOverlay( "Sync complete!", false );
@@ -670,7 +682,7 @@ void handleTouch( int x, int y ) {
 
         case LOCATIONCONFIRM: {
             if ( SL::action.hit(x,y) ) {
-                applyLocation();
+                confirmManualLocation();
                 currentState = CLOCK;
                 lastSec = -1;
             }
@@ -684,6 +696,7 @@ void handleTouch( int x, int y ) {
         case CUSTOMCITYINPUT: {
             if ( x >= 180 && x <= 250 && y >= 198 && y <= 233 ) {
                 if ( customCityInput.length() > 0 ) {
+                    showBusy("Finding city");
                     lookupCityGeonames( customCityInput, selectedCountry );
                     currentState = CITYLOOKUPCONFIRM;
                     drawCityLookupConfirm();
@@ -756,6 +769,7 @@ void handleTouch( int x, int y ) {
         case CUSTOMCOUNTRYINPUT: {
             if ( x >= 180 && x <= 250 && y >= 198 && y <= 233 ) {
                 if ( customCountryInput.length() > 0 ) {
+                    showBusy("Finding country");
                     lookupCountryGeonames( customCountryInput );
                     currentState = COUNTRYLOOKUPCONFIRM;
                     drawCountryLookupConfirm();
@@ -831,7 +845,7 @@ void handleTouch( int x, int y ) {
                 selectedTimezone = lookupTimezone;
                 gmtOffset_sec = lookupGmtOffset;
                 daylightOffset_sec = lookupDstOffset;
-                applyLocation();
+                confirmManualLocation();
                 // applyLocation() resets lat/lon to 0.0 - restore coordinates from Nominatim lookup
                 if ( lookupLat != 0.0 || lookupLon != 0.0 ) {
                     lat = lookupLat;

@@ -14,21 +14,21 @@ const Zone mapKeys[]={
     {156,32,158,35,"Time","Switch between 12-hour and 24-hour time."},
     {156,71,158,28,"Seconds","Tap below the digital time to toggle seconds."},
     {156,103,158,28,"Date / week","Open the calendar, events and notes."},
-    {156,135,82,24,"City","Open the clock and animation view."},
-    {242,135,72,24,"Gear","Open Settings, including touch calibration."}
+    {156,135,82,24,"City","Open Regional settings."},
+    {242,135,72,24,"Gear","Open Settings and Watch Faces."}
 };
 struct Page {const char *title; const char *rows[4][2];};
 const Page pages[]={
-    {"Clock views",{
-        {"City name","Open the animation clock"},
+    {"Watch Faces",{
+        {"Settings","Choose Watch Faces"},
+        {"Next / Prev","Browse both pages"},
+        {"Tap a face","Save it as the main clock"},
+        {"Other faces","Tap time for Settings"}}},
+    {"Clock actions",{
+        {"City name","Open Regional settings"},
         {"Animation","Cycle through clips"},
-        {"Date below time","Show just time and date"},
-        {"Date clock","Top cycles all faces"}}},
-    {"Matrix shortcuts",{
-        {"Date clock","Top right opens Matrix"},
-        {"Matrix","Top right opens Matrix Cal"},
-        {"Matrix Cal","Tap time for forecast"},
-        {"Matrix Forecast","Tap time for planner"}}},
+        {"Forecast card","Open the hourly graph"},
+        {"Dashboard","Use the gear for Settings"}}},
     {"Forecast shortcuts",{
         {"Wind / humidity","Show forecast or animation"},
         {"Forecast date","Open hourly graph"},

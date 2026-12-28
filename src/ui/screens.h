@@ -8,7 +8,8 @@
 // --- WiFi / startup screens ---
 void showWifiConnectingScreen( String ssid );
 void showWifiResultScreen( bool success );
-void drawLoadingScreen();              // Static loading screen shown while NTP syncs
+void drawLoadingScreen(const char *message="Loading information");
+void showBusy(const char *message);  // Next full frame removes this overlay.
 void drawSyncOverlay( const String &msg, bool okButton );  // Modal overlay for SYNC feedback
 void drawRegionalDstButton();   // Repaint only the DST toggle button (no fillScreen)
 void clearSyncOverlay();        // Erase sync overlay and restore the content beneath it
@@ -19,6 +20,7 @@ void runTouchCalibration();
 
 // --- Settings screens ---
 void drawSettingsScreen();
+void drawWatchFaces(int page,int selected,bool failed=false);
 void drawWeatherScreen();
 void drawCoordInputScreen();
 void drawRegionalScreen();

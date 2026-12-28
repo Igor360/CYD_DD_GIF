@@ -1,7 +1,7 @@
 {
-  "version": "3.0.8",
+  "version": "3.0.9",
   "download_url": "",
-  "changelog": "Redesigned Settings with six tiles, larger touch controls and consistent navigation.",
+  "changelog": "Choose and save your main clock in Settings > Watch Faces. Tap the city for Regional settings. Added compact loading indicators.",
   "min_version": "2.0.0",
   "force_update": false
 }

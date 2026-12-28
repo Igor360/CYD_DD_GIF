@@ -1,3 +1,4 @@
+#include "face_navigation.h"
 #include "settings_layout.h"
 #include "tap_guide.h"
 #include "../hal/touch_input.h"
@@ -124,21 +125,36 @@ void   applyLocation();
 bool   lookupCountryGeonames( String countryName );
 bool   lookupCityGeonames( String cityName, String countryHint );
 String obfuscatePassword( const String &plain );
-void   syncRegion();
+String syncRegion();
 
 // ---------------------------------------------------------------------------
 
 // ================= LOADING SCREEN =================
-// Shows "Loading information. / One moment..." centred on a solid background.
-// Called once from setup() after WiFi connects; stays on screen while NTP
-// syncs.  The first clock render blanks and rebuilds the display when ready.
-void drawLoadingScreen() {
-    clearCanvas( getBgColor() );
-    tft.setTextDatum( MC_DATUM );
-    tft.setTextColor( getTextColor() );
-    tft.drawString( "Loading information.", 160, 110, 2 );
-    tft.drawString( "One moment...", 160, 140, 2 );
+// Network operations block the loop. Paint once before starting the work,
+// without adding a delay, a background display task or a second screen buffer.
+template<class Surface>
+static void loadingBadge(Surface &surface,const char *message){
+    const uint16_t card=0x1929;
+    surface.fillRoundRect(52,98,216,44,12,card);
+    surface.fillCircle(70,120,3,0x2370);
+    surface.fillCircle(80,120,3,0x3613);
+    surface.fillCircle(90,120,3,0x5756);
+    surface.setFreeFont(nullptr);
+    surface.setTextSize(1);
+    surface.setTextDatum(MC_DATUM);
+    surface.setTextColor(TFT_WHITE,card);
+    surface.drawString(message,178,120,2);
+}
+
+void drawLoadingScreen(const char *message){
+    clearCanvas(getBgColor());
+    loadingBadge(tft,message);
     presentDisplay();
+}
+
+void showBusy(const char *message){
+    // Keep clock pixels and GIF frames intact in the sprite.
+    loadingBadge(panel,message);
 }
 
 void drawSyncOverlay( const String &msg, bool okButton ) {
@@ -192,12 +208,7 @@ void showWifiResultScreen( bool success ) {
 }
 
 void scanWifiNetworks() {
-    clearCanvas( getBgColor() );
-    tft.setTextColor( getTextColor() );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "Scanning WiFi...", 160, 120, 2 );
-
-    presentDisplay();
+    drawLoadingScreen("Scanning Wi-Fi");
     WiFi.mode( WIFI_STA );
     if ( WiFi.status() != WL_CONNECTED ) {
         WiFi.disconnect( false );
@@ -570,13 +581,26 @@ void drawSettingsScreen(){
     using namespace SettingsUI;
     header("Settings");
     button(help,"?  Guide");
+    button(faces,"Watch Faces  >",true);
     const char *names[]={"Wi-Fi","Weather","Regional","Graphics","Firmware","Calibrate"};
     for(int i=0;i<6;i++){
         auto b=tile(i);
         tft.fillRoundRect(b.x,b.y,b.w,b.h,10,panelColor());
-        symbol(i,b.x+24,b.y+29,i==5&&!light()?0xff28:accent());
-        text(names[i],b.x+86,b.y+29,ink(),panelColor());
-        text(">",b.x+138,b.y+29,accent(),panelColor());
+        symbol(i,b.x+24,b.y+22,i==5&&!light()?0xff28:accent());
+        text(names[i],b.x+86,b.y+22,ink(),panelColor());
+        text(">",b.x+138,b.y+22,accent(),panelColor());
+    }
+}
+void drawWatchFaces(int page,int selected,bool failed){
+    using namespace SettingsUI;
+    namespace F=FaceNavigation;
+    header(failed?"Save failed":"Watch Faces");
+    button(help,page==0?"Next >":"< Prev");
+    for(int i=0;i<F::perPage;i++){
+        int n=page*F::perPage+i;
+        if(n>=F::count)break;
+        const auto &face=F::faces[n];
+        button(faceTile(i),face.name,selected==face.id);
     }
 }
 void drawWeatherScreen(){
@@ -1027,6 +1051,7 @@ void handleKeyboardTouch( int x, int y ) {
             log_d( "[KEYBOARD] LOOKUP pressed for city" );
             if ( customCityInput.length() > 0 ) {
                 log_d( "[KEYBOARD] Looking up city: %s", customCityInput.c_str() );
+                showBusy("Finding city");
                 lookupCityGeonames( customCityInput, selectedCountry );
                 currentState = CITYLOOKUPCONFIRM;
                 drawCityLookupConfirm();
@@ -1042,6 +1067,7 @@ void handleKeyboardTouch( int x, int y ) {
             log_d( "[KEYBOARD] SEARCH pressed for country" );
             if ( customCountryInput.length() > 0 ) {
                 log_d( "[KEYBOARD] Looking up country: %s", customCountryInput.c_str() );
+                showBusy("Finding country");
                 lookupCountryGeonames( customCountryInput );
                 currentState = COUNTRYLOOKUPCONFIRM;
                 drawCountryLookupConfirm();

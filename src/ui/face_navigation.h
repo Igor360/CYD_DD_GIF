@@ -6,26 +6,28 @@
 #include "new_year_clock.h"
 
 namespace FaceNavigation {
-constexpr int order[]={0,ModernClock::planner,ModernClock::outlook,1,2,3,
-        MatrixClock::face,NewYearClock::face,ChristmasClock::face,
-        CalendarClock::face,CalendarClock::weatherFace,CalendarClock::matrixFace,
-        MatrixClock::forecastFace,MatrixClock::combinedFace,-1};
-// Store stable face IDs independently of the order used for tapping.
 constexpr int dashboard=-2, animation=-1;
-inline int validated(int id){
-    if(id==animation)return animation;
-    for(int i=0;order[i]!=-1;++i)if(id==order[i])return id;
-    return dashboard;
+struct Face { int id; const char *name; };
+constexpr Face faces[]={
+    {dashboard,"Dashboard"}, {animation,"Animation"},
+    {0,"Clock & date"}, {ModernClock::planner,"Modern Planner"},
+    {ModernClock::outlook,"Modern Outlook"}, {1,"Temp range"},
+    {2,"Climate"}, {3,"Weather console"},
+    {MatrixClock::face,"Matrix"}, {CalendarClock::matrixFace,"Matrix Calendar"},
+    {MatrixClock::forecastFace,"Matrix Forecast"}, {MatrixClock::combinedFace,"Matrix Planner"},
+    {CalendarClock::face,"Calendar"}, {CalendarClock::weatherFace,"Weather Calendar"},
+    {NewYearClock::face,"New Year"}, {ChristmasClock::face,"Christmas"}
+};
+constexpr int count=sizeof(faces)/sizeof(faces[0]), perPage=8;
+constexpr int pages=(count+perPage-1)/perPage;
+inline int indexOf(int id){
+    for(int i=0;i<count;i++)if(faces[i].id==id)return i;
+    return 0;
 }
-// Event and forecast card taps are handled before this function.
-inline int next(int face,int x,int y){
-    if(y>=120 || (ModernClock::active(face) && y>=60))return -1;
-    if(x>=220){
-        if(face==0)return MatrixClock::face;
-        if(face==MatrixClock::face)return CalendarClock::matrixFace;
-    }
-    for(int i=0;order[i]!=-1;++i)
-        if(order[i]==face)return order[i+1];
-    return -1;
+inline int validated(int id){return faces[indexOf(id)].id;}
+inline bool cityHit(int id,int x,int y,bool banner){
+    if(id==dashboard)return x>=155 && x<270 && y>=200;
+    if(id==ModernClock::outlook)return x>=5 && x<119 && y>=61 && y<(banner?109:121);
+    return id==MatrixClock::forecastFace && x>=150 && x<295 && y<28;
 }
 }

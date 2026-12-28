@@ -1,3 +1,4 @@
+#include "ui/settings_layout.h"
 #include "ui/tap_guide.h"
 #include "hal/touch_input.h"
 #include "data/events.h"
@@ -87,7 +88,7 @@ bool invertColors = false;  // NEW VARIABLE: Invert colors for CYD boards with i
 bool displayFlipped = false; // true = rotation 3 (180° flipped), false = rotation 1 (normal)
 
 // ================= OTA UPDATE GLOBALS =================
-const char *FIRMWARE_VERSION = "3.0.8";  // CURRENT VERSION
+const char *FIRMWARE_VERSION = "3.0.9";  // CURRENT VERSION
 const char *VERSION_CHECK_URL = "";
 const char *FIRMWARE_URL = "";
 
@@ -416,7 +417,7 @@ void loop() {
         if ( currentState != WIFICONFIG && currentState != KEYBOARD && currentState != SSID_INPUT && currentState != CUSTOMCITYINPUT && currentState != CUSTOMCOUNTRYINPUT &&
                 currentState != SETTINGS && currentState != WEATHERCONFIG && currentState != REGIONALCONFIG && currentState != GRAPHICSCONFIG &&
                 currentState != FIRMWARE_SETTINGS && currentState != COUNTRYSELECT && currentState != CITYSELECT && currentState != LOCATIONCONFIRM &&
-                currentState != TAP_GUIDE && currentState != MOON_SCREEN && currentState != WEEK_WEATHER && currentState != DATE_CLOCK && currentState != SIMPLE_CLOCK && currentState != MONTH_CALENDAR && currentState != COUNTRYLOOKUPCONFIRM && currentState != CITYLOOKUPCONFIRM ) {
+                currentState != WATCH_FACES && currentState != TAP_GUIDE && currentState != MOON_SCREEN && currentState != WEEK_WEATHER && currentState != DATE_CLOCK && currentState != SIMPLE_CLOCK && currentState != MONTH_CALENDAR && currentState != COUNTRYLOOKUPCONFIRM && currentState != CITYLOOKUPCONFIRM ) {
             currentState = CLOCK;
         }
 
@@ -444,17 +445,21 @@ void loop() {
         lastSec=-1;
         forceClockRedraw=true;
     };
+    namespace F=FaceNavigation;
+    namespace Layout=SettingsLayout;
+    static int homeFace=WatchChoice::load();
+    static int facePage=0;
+    auto showHome=[&](){
+        currentState=homeFace==F::dashboard?CLOCK:homeFace==F::animation?SIMPLE_CLOCK:DATE_CLOCK;
+        clockFaceIndex=homeFace>=0?homeFace:0;
+        lastSec=-1;
+        forceClockRedraw=true;
+        clearCanvas(getBgColor());
+    };
     static bool restorePending=true;
     if(restorePending && currentState==CLOCK){
         restorePending=false;
-        const int saved=WatchChoice::load();
-        if(saved==FaceNavigation::animation)currentState=SIMPLE_CLOCK;
-        else if(saved>=0){
-            currentState=DATE_CLOCK;
-            clockFaceIndex=saved;
-        }
-        lastSec=-1;
-        forceClockRedraw=true;
+        showHome();
     }
     static bool preferGif=true, runningGif=false;
     clockWebPoll();
@@ -540,6 +545,28 @@ void loop() {
                 drawDateAndWeek(&local);
                 drawSettingsIcon(TFT_SKYBLUE);
             }
+        }else if(currentState==SETTINGS && Layout::faces.hit(x,y)){
+            currentState=WATCH_FACES;
+            facePage=F::indexOf(homeFace)/F::perPage;
+            drawWatchFaces(facePage,homeFace);
+        }else if(currentState==WATCH_FACES){
+            if(Layout::back.hit(x,y)){
+                currentState=SETTINGS;
+                drawSettingsScreen();
+            }else if(Layout::help.hit(x,y)){
+                facePage=(facePage+1)%F::pages;
+                drawWatchFaces(facePage,homeFace);
+            }else for(int i=0;i<F::perPage;i++){
+                int n=facePage*F::perPage+i;
+                if(n>=F::count || !Layout::faceTile(i).hit(x,y))continue;
+                int choice=F::faces[n].id;
+                showBusy("Opening clock");
+                if(WatchChoice::save(choice)){
+                    homeFace=choice;
+                    showHome();
+                }else drawWatchFaces(facePage,homeFace,true);
+                break;
+            }
         }else if(currentState==TAP_GUIDE){
             if(TapGuide::touch(x,y)){currentState=SETTINGS;drawSettingsScreen();}
         }else if(currentState==SETTINGS && TapGuide::hit(x,y)){
@@ -565,28 +592,19 @@ void loop() {
         }else if(currentState==DATE_CLOCK && clockFaceIndex==MatrixClock::forecastFace &&
                  MatrixClock::forecastDay(x,y)>=0){
             enterForecast(MatrixClock::forecastDay(x,y));
-        }else if(currentState==DATE_CLOCK || currentState==SIMPLE_CLOCK || (currentState==CLOCK && x>=155 && x<270 && y>=200)) {
+        }else if((currentState==CLOCK || currentState==DATE_CLOCK) &&
+                 F::cityHit(currentState==CLOCK?F::dashboard:clockFaceIndex,x,y,compactDate)){
+            currentState=REGIONALCONFIG;
+            drawRegionalScreen();
+        }else if(currentState==DATE_CLOCK || currentState==SIMPLE_CLOCK){
             stopGif();
             runningGif=false;
             if(currentState==SIMPLE_CLOCK && x<ClockGif::width &&
                y>=centeredTop && y<centeredTop+ClockGif::height){
                 nextGif();
             }else{
-                if(currentState==CLOCK)currentState=SIMPLE_CLOCK;
-                else if(currentState==SIMPLE_CLOCK && x>=155 && y>=160){
-                    currentState=DATE_CLOCK;
-                    clockFaceIndex=0;
-                }else if(currentState==DATE_CLOCK){
-                    int nextFace=FaceNavigation::next(clockFaceIndex,x,y);
-                    if(nextFace<0)currentState=CLOCK;
-                    else clockFaceIndex=nextFace;
-                }else currentState=CLOCK;
-                const int choice=currentState==DATE_CLOCK?clockFaceIndex:
-                    (currentState==SIMPLE_CLOCK?FaceNavigation::animation:FaceNavigation::dashboard);
-                if(!WatchChoice::save(choice))log_w("[CLOCK] Could not save face");
-                lastSec=-1;
-                forceClockRedraw=true;
-                clearCanvas(getBgColor());
+                currentState=SETTINGS;
+                drawSettingsScreen();
             }
         } else if(currentState==CLOCK && x<ClockGif::width) {
             if(!preferGif && initialWeatherFetched && y>=200){
@@ -612,6 +630,8 @@ void loop() {
         if(currentState==WEEK_WEATHER)exitForecast();
         else {currentState=CLOCK;lastSec=-1;}
     }
+    // Existing menus signal Home with CLOCK. Resolve the user's choice before drawing.
+    if(currentState==CLOCK && homeFace!=F::dashboard)showHome();
     const bool dateOnly=currentState==DATE_CLOCK;
     const bool simple=currentState==SIMPLE_CLOCK;
     if(currentState!=CLOCK && !simple && runningGif) { stopGif(); runningGif=false; }
@@ -631,7 +651,9 @@ void loop() {
         if(needsWeather && WiFi.status()==WL_CONNECTED && cityName!="" &&
            (!lastWeatherUpdate || millis()-lastWeatherUpdate>WEATHER_UPDATE_INTERVAL)){
             weatherCity=cityName;
+            showBusy("Loading weather");
             fetchWeatherData();
+            repaint=true;
             lastWeatherUpdate=millis();
             lastSec=-1;
         }
@@ -692,15 +714,15 @@ void loop() {
                 repaint = true;
                 if ( lastSec == -1 ) {
                     if(runningGif) { stopGif(); runningGif=false; }
-                    // Loading screen is still showing from setup().
-                    // Do all HTTP work first so it stays visible throughout,
-                    // then build the clock display in one pass — no flicker.
+                    // Keep a visible status while the dashboard fetches data.
+                    if(lastWeatherUpdate==0)showBusy("Loading information");
                     forceClockRedraw = true;
                     handleNamedayUpdate();
                     handleHolidayUpdate();
 
                     if ( lastWeatherUpdate == 0 && cityName != "" ) {
                         weatherCity = cityName;
+                        if(WiFi.status()==WL_CONNECTED)showBusy("Loading weather");
                         fetchWeatherData();
                         lastWeatherUpdate = millis();
                     }
@@ -742,6 +764,7 @@ void loop() {
         if ( millis() - lastWeatherUpdate > WEATHER_UPDATE_INTERVAL ) {
             if ( WiFi.status() == WL_CONNECTED && cityName != "" ) {
                 if(runningGif) { stopGif(); runningGif=false; }
+                showBusy("Updating weather");
                 fetchWeatherData();
                 drawWeatherSection();
                 repaint=true;
