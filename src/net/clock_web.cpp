@@ -95,7 +95,7 @@ void manageNotifyToken(){
     if(!value)return reply(500,"Could not save token.");
     reply(201,value);
 }
-void pushNotification(){
+void pushNotification(bool verify){
     const String supplied=web.header("X-Notify-Token");
     if(!authorized() && !notifyToken.matches(supplied.c_str(),supplied.length()))
         return reply(403,"Check X-Notify-Token or X-Clock-Code.");
@@ -105,11 +105,25 @@ void pushNotification(){
     type.trim();
     if(!type.equalsIgnoreCase("application/json"))return reply(415,"Use application/json.");
     String body=web.arg("plain");
-    switch(Notify::queue.push(body.c_str(),body.length())){
+    char receipt[33]={};
+    String host;
+    if(verify){
+        host=web.client().remoteIP().toString();
+        unsigned char randomBytes[16];
+        esp_fill_random(randomBytes,sizeof randomBytes);
+        for(int i=0;i<16;++i)snprintf(receipt+i*2,3,"%02x",unsigned(randomBytes[i]));
+    }
+    switch(Notify::queue.push(body.c_str(),body.length(),verify?host.c_str():nullptr,receipt)){
         case Notify::Result::Full:return reply(429,"Notification queue full.");
         case Notify::Result::TooLarge:return reply(413,"Maximum body size is 1024 bytes.");
-        case Notify::Result::Invalid:return reply(400,"Expected message (1-120 characters), optional title (1-24) and duration (1-300 seconds).");
-        case Notify::Result::Accepted:return reply(202,"Queued");
+        case Notify::Result::Invalid:
+            if(verify)return reply(400,"Check id, message, callback_port, callback_path, title and duration.");
+            return reply(400,"Expected message (1-120 characters), optional title (1-24) and duration (1-300 seconds).");
+        case Notify::Result::Accepted:
+            if(!verify)return reply(202,"Queued");
+            web.sendHeader("Cache-Control","no-store");
+            web.send(202,"application/json",String(R"({"queued":true,"receipt":")")+receipt+R"("})");
+            return;
     }
 }
 void listEvents(){
@@ -359,7 +373,8 @@ void clockWebPoll(){
             web.send_P(200,"text/html; charset=utf-8",clockPage);
         });
         web.on("/api/notify/token",HTTP_POST,manageNotifyToken);
-        web.on("/api/notify",HTTP_POST,pushNotification);
+        web.on("/api/notify",HTTP_POST,[]{pushNotification(false);});
+        web.on("/api/notify/verify",HTTP_POST,[]{pushNotification(true);});
         web.on("/state",HTTP_GET,state);
         web.on("/events",HTTP_GET,listEvents);
         web.on("/events",HTTP_POST,saveEvent);

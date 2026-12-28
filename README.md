@@ -1,4 +1,5 @@
 See [WEB-UI.md](WEB-UI.md) for the local weather and GIF controls and the POST `/api/notify` notification API.
+See [confirmation notifications](WEB-UI.md#confirmation-notifications) for the interactive webhook API and Python example.
 
 # Cheap Yellow Display Data Display
 #### (a.k.a. CYD_DD)
@@ -7,7 +8,7 @@ A "desk ornament" using the infamous Cheap Yellow Display to show time, date, mo
 
 ## Supported display
 
-Version **3.0.6** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
+Version **3.0.7** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
 
 The project uses TFT_eSPI with `ST7789_DRIVER`, RGB color order and a 20 MHz HSPI display clock. The native panel size is 240 × 320 pixels. The firmware rotates it to **320 × 240 landscape**. Keep the native width and height in [include/User_Setup.h](include/User_Setup.h). PlatformIO loads this file for both the firmware and TFT_eSPI.
 
@@ -111,6 +112,11 @@ It has been completely refactored for maintainability and ease of feature additi
 ---
 
 # Release Notes
+
+## v3.0.7
+
+- Standard notifications now use a rounded message card and a large Dismiss button.
+- Browse up to four notifications with Prev and Next. The counter shows the current position. Browsing pauses the previous message timer and never triggers a webhook.
 
 ## v3.0.6
 

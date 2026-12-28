@@ -34,6 +34,8 @@ The 320 × 240 dimensions are upper bounds. The supplied files are 154 × 118 or
 If an upload fails, note the exact browser message and filename. "Invalid GIF or larger than 320 x 240" is from the older firmware. The new page reports dimensions, file size, malformed data, and checksum failures separately.
 
 ## Push notifications
+ 
+![Standard notification and confirmation request](doc/images/notifications.png)
 
 Send a JSON POST to `/api/notify` on the clock's local HTTP server. Open Settings → Weather to find the IP and eight-digit code, then return to a clock screen. The code changes after each reboot. Keep the clock on trusted Wi-Fi and do not expose this HTTP endpoint to the internet.
 
@@ -52,7 +54,7 @@ Replace the example IP and code. Keep leading zeros. UTF-8 English and Ukrainian
 | title | Optional text, 1–24 characters, defaults to Notification |
 | duration | Optional integer in seconds, 1–300, defaults to 10 |
 
-A successful request returns HTTP 202 and `Queued`. This confirms acceptance, not delivery. The clock holds four notifications in RAM, including the visible one. Messages wait in order until a clock face is visible. Tap anywhere to dismiss the current notification early. The previous clock face and GIF resume when the queue empties. Restarting clears pending messages.
+A successful request returns HTTP 202 and `Queued`. This confirms acceptance, not delivery. The clock holds four notifications in RAM, including the visible one. Messages wait in order until a clock face is visible. With one ordinary notification, tap anywhere to dismiss. With multiple notifications, use **Prev** and **Next** to browse and **Dismiss** to remove the displayed ordinary message. The counter shows the position in the queue. Only the visible notification uses its remaining time. Browsing a confirmation request sends no webhook. Use **Confirm** or **Decline** to respond. The previous clock face and GIF resume when the queue empties. Restarting clears pending messages.
 
 Errors include 400 for invalid input, 403 for an incorrect code, 413 for a body over 1024 bytes, 415 for an incorrect content type and 429 for a full queue. Retry a 429 after a notification has expired or been dismissed.
 
@@ -72,3 +74,35 @@ curl -i 'http://192.168.1.42/api/notify' \
 ```
 
 Use the clock's local IP. This token only authorizes POST /api/notify. The original X-Clock-Code also still works. Replace or revoke the token in the same web panel using the current login code. Replacing it invalidates the old token immediately. Erasing NVS removes it. Local HTTP sends the token in clear text, so use only trusted Wi-Fi and never forward the port publicly.
+
+## Confirmation notifications
+
+Use POST `/api/notify/verify` with the same authentication as ordinary notifications. To try the complete flow, run the included example on a computer reachable from the clock over trusted local Wi-Fi. Allow inbound TCP port 8080 from the clock. Set the token as described above.
+
+```bash
+export CLOCK_TOKEN
+python3 examples/verify_notification.py 192.168.1.42
+```
+
+The example prints the result and exits successfully only for a verified confirmation. It does not control any real lights.
+
+For your own integration, start a listening endpoint first. The following request uses the sending computer's IPv4 address as the callback host.
+
+```bash
+curl -i http://192.168.1.42/api/notify/verify \
+  -H "X-Notify-Token: $CLOCK_TOKEN" \
+  -H 'Content-Type: application/json' \
+  --data '{"id":"task-42","title":"Home automation","message":"Turn on the porch lights?","duration":60,"callback_port":8080,"callback_path":"/clock/answer"}'
+```
+
+Use a unique ID per request (1–48 ASCII letters, digits, dots, underscores or hyphens). The required path starts with a slash and can contain those characters plus slashes up to 128 bytes. No query strings, repeated slashes or double dots. Port must be 1–65535. The display duration defaults to 60 seconds and starts when the notification appears. Both endpoints share four queue slots.
+
+HTTP 202 returns `{"queued":true,"receipt":"<32 hex characters>"}`. Store the receipt with the ID. Confirm or Decline sends one HTTP POST to the sender at the specified port and path.
+
+```json
+{"id":"task-42","receipt":"<same receipt>","action":"confirm"}
+```
+
+Accept only a matching, unexpired ID and receipt once. Treat only `confirm` as approval. Return HTTP 2xx promptly. A decline sends `decline`. Timeout, restart and taps outside the buttons send nothing. The clock shows delivery status, does not follow redirects and does not retry. A missing acknowledgment can also mean the receiver processed the request but the reply was lost. The clock may pause briefly during delivery.
+
+The clock uses the direct sender IP, so a proxy or NAT changes the callback destination. No clock credential is forwarded. The receipt correlates a response with the request over plain HTTP. It does not establish who tapped the screen or protect against someone observing LAN traffic. Use only on a trusted network for low-risk interactions.

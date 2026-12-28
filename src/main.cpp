@@ -87,7 +87,7 @@ bool invertColors = false;  // NEW VARIABLE: Invert colors for CYD boards with i
 bool displayFlipped = false; // true = rotation 3 (180° flipped), false = rotation 1 (normal)
 
 // ================= OTA UPDATE GLOBALS =================
-const char *FIRMWARE_VERSION = "3.0.6";  // CURRENT VERSION
+const char *FIRMWARE_VERSION = "3.0.7";  // CURRENT VERSION
 const char *VERSION_CHECK_URL = "";
 const char *FIRMWARE_URL = "";
 
@@ -476,8 +476,28 @@ void loop() {
         lastTouchTime=millis();
         if(isDimmed)backlightCancelDim();
         if(runningGif){stopGif();runningGif=false;}
-        const bool dismiss=Notify::queue.active() && touch.kind==TouchInput::Press;
-        if(auto item=Notify::queue.advance(millis(),dismiss))Notify::draw(*item);
+        bool dismiss=false;
+        Notify::Action move=Notify::Action::None;
+        static Notify::Action pressed=Notify::Action::None;
+        const auto *shown=Notify::queue.visible(millis());
+        if(!shown)pressed=Notify::Action::None;
+        else if(touch.kind!=TouchInput::Idle){
+            int x=map(touch.x,touchXMin,touchXMax,0,SCREEN_WIDTH);
+            int y=map(touch.y,touchYMin,touchYMax,0,SCREEN_HEIGHT);
+            const auto hit=Notify::button(x,y,shown->callback.enabled(),Notify::queue.size());
+            if(touch.kind==TouchInput::Press)pressed=hit;
+            if(hit!=pressed)pressed=Notify::Action::None;
+            if(touch.kind==TouchInput::Release && pressed!=Notify::Action::None){
+                if(pressed==Notify::Action::Next || pressed==Notify::Action::Previous){
+                    move=pressed;
+                }else if(shown->callback.enabled()){
+                    Notify::deliver(shown->callback,pressed);
+                    dismiss=true;
+                }else dismiss=pressed==Notify::Action::Dismiss;
+                pressed=Notify::Action::None;
+            }
+        }
+        if(auto item=Notify::queue.advance(millis(),dismiss,move))Notify::draw(*item);
         if(Notify::queue.active()){delay(4);return;}
         touch.kind=TouchInput::Idle;
         lastSec=-1;

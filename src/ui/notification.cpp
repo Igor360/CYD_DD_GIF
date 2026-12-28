@@ -2,31 +2,59 @@
 #include "display_output.h"
 #include "note_font.h"
 #include "note_layout.h"
+#include <stdio.h>
 namespace Notify {
 Queue queue;
 void draw(const Message &item){
     constexpr uint16_t bg=0x0843,accent=0x77df;
     clearCanvas(bg);
     static NoteLayout::Cell cells[120];
+    const bool verify=item.callback.enabled();
     auto printText=[](const char *s,int top,uint16_t color){
         int n=NoteLayout::layout(s,cells);
-        const bool compact=n>0 && cells[n-1].y>(top==7?0:6);
+        const bool compact=n>0 && cells[n-1].y>(top<60?0:4);
         for(int i=0;i<n;i++){
             int x=10+(compact?(i%25)*12:cells[i].x);
-            int y=top+(compact?i/25:cells[i].y)*23;
+            int y=top+(compact?i/25:cells[i].y)*22;
             const auto rows=noteFont[NoteLayout::glyph(cells[i].cp)];
             for(int r=0;r<22;r++)for(int b=0;b<12;b++)
                 if(rows[r]&(1<<b))tft.drawPixel(x+b,y+r,color);
         }
     };
-    printText(item.title,7,accent);
-    tft.drawFastHLine(10,34,300,0x324b);
-    printText(item.message,40,TFT_WHITE);
-    tft.setTextSize(1);
+    constexpr uint16_t mint=0x5756,slate=0x1929,coral=0xfbac,muted=0x738e;
     tft.setFreeFont(nullptr);
+    tft.setTextSize(1);
     tft.setTextDatum(MC_DATUM);
-    tft.setTextColor(accent,bg);
-    tft.drawString("Tap to dismiss",160,224,2);
+    const int total=queue.size(),pos=queue.position();
+    if(total>1){
+        for(int i=0;i<2;i++){
+            const int left=i?236:6;
+            const bool enabled=i?pos<total:pos>1;
+            tft.fillRoundRect(left,3,78,33,8,slate);
+            tft.setTextColor(enabled?accent:muted,slate);
+            tft.drawString(i?"Next >":"< Prev",left+39,19,2);
+        }
+    }
+    char heading[40];
+    snprintf(heading,sizeof heading,"%s  %d / %d",verify?"REQUEST":"MESSAGE",pos,total);
+    tft.setTextColor(verify?mint:accent,bg);
+    tft.drawString(heading,160,19,2);
+    printText(item.title,39,TFT_WHITE);
+    tft.fillRoundRect(4,62,312,116,10,slate);
+    printText(item.message,65,0xdedb);
+    if(verify){
+        tft.fillRoundRect(10,181,144,50,10,slate);
+        tft.drawRoundRect(10,181,144,50,10,coral);
+        tft.setTextColor(coral,slate);
+        tft.drawString("Decline",82,206,4);
+        tft.fillRoundRect(166,181,144,50,10,mint);
+        tft.setTextColor(bg,mint);
+        tft.drawString("Confirm",238,206,4);
+    }else{
+        tft.fillRoundRect(10,181,300,50,10,accent);
+        tft.setTextColor(bg,accent);
+        tft.drawString("Dismiss",160,206,4);
+    }
     presentDisplay();
 }
 }
