@@ -101,12 +101,6 @@ void draw(){
     }
 }
 }
-void drawButton(){
-    tft.setFreeFont(nullptr);tft.setTextSize(1);tft.setTextDatum(MC_DATUM);
-    tft.fillCircle(255,30,16,tile);
-    tft.drawRoundRect(239,14,33,33,16,accent);
-    label("?",255,30,accent,tile);
-}
 void open(){page=0;choice=-1;draw();}
 bool touch(int x,int y){
     if(y>=199){

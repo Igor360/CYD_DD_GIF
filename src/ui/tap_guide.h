@@ -1,7 +1,7 @@
+#include "settings_layout.h"
 #pragma once
 namespace TapGuide {
-constexpr bool hit(int x,int y){return x>=230 && x<280 && y>=5 && y<55;}
-void drawButton();
+constexpr bool hit(int x,int y){return SettingsLayout::help.hit(x,y);}
 void open();
 bool touch(int x,int y);
 }

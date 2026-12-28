@@ -87,7 +87,7 @@ bool invertColors = false;  // NEW VARIABLE: Invert colors for CYD boards with i
 bool displayFlipped = false; // true = rotation 3 (180° flipped), false = rotation 1 (normal)
 
 // ================= OTA UPDATE GLOBALS =================
-const char *FIRMWARE_VERSION = "3.0.7";  // CURRENT VERSION
+const char *FIRMWARE_VERSION = "3.0.8";  // CURRENT VERSION
 const char *VERSION_CHECK_URL = "";
 const char *FIRMWARE_URL = "";
 
@@ -203,13 +203,8 @@ RecentCity recentCities[ MAX_RECENT_CITIES ];
 int recentCount = 0;
 
 unsigned long lastTouchTime = 0;
-int menuOffset = 0;
 int countryOffset = 0;
 int cityOffset = 0;
-extern const int MENU_BASE_Y = 70;
-extern const int MENU_ITEM_HEIGHT = 35;
-extern const int MENU_ITEM_GAP = 8;
-extern const int MENU_ITEM_SPACING = MENU_ITEM_HEIGHT + MENU_ITEM_GAP;
 
 String ssid, password, selectedSSID, passwordBuffer;
 extern const int MAX_NETWORKS = 20;

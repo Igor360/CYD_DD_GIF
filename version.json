@@ -1,7 +1,7 @@
 {
-  "version": "3.0.7",
+  "version": "3.0.8",
   "download_url": "",
-  "changelog": "Redesigns standard notifications and adds navigation between messages and confirmation requests.",
+  "changelog": "Redesigned Settings with six tiles, larger touch controls and consistent navigation.",
   "min_version": "2.0.0",
   "force_update": false
 }

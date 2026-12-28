@@ -1,3 +1,7 @@
+#include "settings_layout.h"
+namespace SL=SettingsLayout;
+extern const char *VERSION_CHECK_URL;
+
 #include "../hal/touch_input.h"
 #include "calendar_screen.h"
 #include "wifi_layout.h"
@@ -37,11 +41,6 @@ extern uint16_t   yellowLight;
 extern uint16_t   yellowDark;
 
 // Layout
-extern const int  MENU_BASE_Y;
-extern const int  MENU_ITEM_HEIGHT;
-extern const int  MENU_ITEM_GAP;
-extern const int  MENU_ITEM_SPACING;
-extern int        menuOffset;
 extern int        countryOffset;
 extern int        cityOffset;
 
@@ -177,7 +176,6 @@ void handleTouch( int x, int y ) {
             // Settings button
             else if ( x >= 270 && x <= 320 && y >= 200 && y <= 240 ) {
                 currentState = SETTINGS;
-                menuOffset = 0;
                 drawSettingsScreen();
             }
             // Touch on HH:MM area — toggle 12/24h format (digital mode only).
@@ -212,69 +210,44 @@ void handleTouch( int x, int y ) {
         }
 
         case SETTINGS: {
-            // Back button (red)
-            if ( x >= 230 && x <= 280 && y >= 125 && y <= 175 ) {
-                currentState = CLOCK;
-                lastSec = -1;
+            if(SL::back.hit(x,y)){currentState=CLOCK;lastSec=-1;break;}
+            for(int i=0;i<6;i++){
+                if(!SL::tile(i).hit(x,y))continue;
+                switch(i){
+                    case 0: // WiFi Setup
+                        currentState = WIFICONFIG;
+                        scanWifiNetworks();
+                        wifiOffset = 0;
+                        drawInitialSetup();
+                        break;
 
-            }
-            // Up arrow
-            else if ( menuOffset > 0 && x >= 230 && x <= 280 && y >= 70 && y <= 120 ) {
-                menuOffset--;
-                drawSettingsScreen();
+                    case 1: // Weather
+                        currentState = WEATHERCONFIG;
+                        drawWeatherScreen();
+                        break;
 
-            }
-            // Down arrow
-            else if ( menuOffset < 2 && x >= 230 && x <= 280 && y >= 180 && y <= 230 ) {
-                menuOffset++;
-                drawSettingsScreen();
+                    case 2: // Regional
+                        currentState = REGIONALCONFIG;
+                        drawRegionalScreen();
+                        break;
 
-            }
-            // Detect taps on menu items
-            else {
-                for ( int i = 0; i < 4; i++ ) { // 4 visible items on screen
-                    if ( isTouchInMenuItem( x, y, i ) ) {
-                        int actualItem = i + menuOffset;  // Remap: visual position → actual item
+                    case 3: // Graphics
+                        currentState = GRAPHICSCONFIG;
+                        drawGraphicsScreen();
+                        break;
 
-                        switch ( actualItem ) {
-                            case 0: // WiFi Setup
-                                currentState = WIFICONFIG;
-                                scanWifiNetworks();
-                                wifiOffset = 0;
-                                drawInitialSetup();
-                                break;
+                    case 4: // Firmware
+                        currentState = FIRMWARE_SETTINGS;
+                        drawFirmwareScreen();
+                        break;
 
-                            case 1: // Weather
-                                currentState = WEATHERCONFIG;
-                                drawWeatherScreen();
-                                break;
-
-                            case 2: // Regional
-                                currentState = REGIONALCONFIG;
-                                drawRegionalScreen();
-                                break;
-
-                            case 3: // Graphics
-                                currentState = GRAPHICSCONFIG;
-                                drawGraphicsScreen();
-                                break;
-
-                            case 4: // Firmware
-                                currentState = FIRMWARE_SETTINGS;
-                                drawFirmwareScreen();
-                                break;
-
-                            case 5: // Calibrate
-                                runTouchCalibration();
-                                TouchInput::flush();
-                                menuOffset = 0;
-                                drawSettingsScreen();
-                                break;
-                        }
-
-                        break;  // Exit for loop
-                    }
+                    case 5: // Calibrate
+                        runTouchCalibration();
+                        TouchInput::flush();
+                        drawSettingsScreen();
+                        break;
                 }
+                break;
             }
             break;
         }
@@ -283,7 +256,6 @@ void handleTouch( int x, int y ) {
             using namespace WifiUI;
             if (ssid.length() && nav(0).hit(x,y)) {
                 currentState=SETTINGS;
-                menuOffset=0;
                 drawSettingsScreen();
             } else if (wifiOffset>0 && nav(1).hit(x,y)) {
                 --wifiOffset;
@@ -377,86 +349,21 @@ void handleTouch( int x, int y ) {
         }
 
         case WEATHERCONFIG: {
-            // ===== SLOUPEC 1: TEPLOTA =====
-            // °C button: x=8 w=38 → x=8..46
-            if ( x >= 8 && x <= 46 && y >= 80 && y <= 100 ) {
-                if ( weatherUnitF ) {
-                    weatherUnitF = false;
-                    prefs.begin( "sys", false );
-                    prefs.putBool( "weatherUnitF", weatherUnitF );
+            bool *flags[]={&weatherUnitF,&weatherUnitMph,&weatherUnitInHg};
+            const char *keys[]={"weatherUnitF","weatherUnitMph","weatherUnitInHg"};
+            for(int i=0;i<6;i++){
+                if(!SL::unit(i).hit(x,y))continue;
+                bool selected=i%2;
+                if(*flags[i/2]!=selected){
+                    *flags[i/2]=selected;
+                    prefs.begin("sys",false);
+                    prefs.putBool(keys[i/2],selected);
                     prefs.end();
                     drawWeatherScreen();
-
                 }
                 break;
             }
-            // °F button: x=50 w=38 → x=50..88
-            if ( x >= 50 && x <= 88 && y >= 80 && y <= 100 ) {
-                if ( !weatherUnitF ) {
-                    weatherUnitF = true;
-                    prefs.begin( "sys", false );
-                    prefs.putBool( "weatherUnitF", weatherUnitF );
-                    prefs.end();
-                    drawWeatherScreen();
-
-                }
-                break;
-            }
-
-            // ===== COLUMN 2: WIND =====
-            // km/h button: x=115 w=38 → x=115..153
-            if ( x >= 115 && x <= 153 && y >= 80 && y <= 100 ) {
-                if ( weatherUnitMph ) {
-                    weatherUnitMph = false;
-                    prefs.begin( "sys", false );
-                    prefs.putBool( "weatherUnitMph", weatherUnitMph );
-                    prefs.end();
-                    drawWeatherScreen();
-
-                }
-                break;
-            }
-            // mph button: x=157 w=38 → x=157..195
-            if ( x >= 157 && x <= 195 && y >= 80 && y <= 100 ) {
-                if ( !weatherUnitMph ) {
-                    weatherUnitMph = true;
-                    prefs.begin( "sys", false );
-                    prefs.putBool( "weatherUnitMph", weatherUnitMph );
-                    prefs.end();
-                    drawWeatherScreen();
-
-                }
-                break;
-            }
-
-            // ===== SLOUPEC 3: TLAK =====
-            // hPa button: x=222 w=38 → x=222..260
-            if ( x >= 222 && x <= 260 && y >= 80 && y <= 100 ) {
-                if ( weatherUnitInHg ) {
-                    weatherUnitInHg = false;
-                    prefs.begin( "sys", false );
-                    prefs.putBool( "weatherUnitInHg", weatherUnitInHg );
-                    prefs.end();
-                    drawWeatherScreen();
-
-                }
-                break;
-            }
-            // inHg button: x=264 w=38 → x=264..302
-            if ( x >= 264 && x <= 302 && y >= 80 && y <= 100 ) {
-                if ( !weatherUnitInHg ) {
-                    weatherUnitInHg = true;
-                    prefs.begin( "sys", false );
-                    prefs.putBool( "weatherUnitInHg", weatherUnitInHg );
-                    prefs.end();
-                    drawWeatherScreen();
-
-                }
-                break;
-            }
-
-            // ===== EDIT COORDINATES =====
-            if ( x >= 232 && x <= 292 && y >= 110 && y <= 126 ) {
+            if(SL::coords.hit(x,y)){
                 coordLatBuffer = String( lat, 4 );
                 coordLonBuffer = String( lon, 4 );
                 coordEditingLon = false;
@@ -467,9 +374,8 @@ void handleTouch( int x, int y ) {
             }
 
             // ===== BACK =====
-            if ( x >= 40 && x <= 280 && y >= 152 && y <= 168 ) {
+            if ( SL::back.hit(x,y) ) {
                 currentState = SETTINGS;
-                menuOffset = 0;
                 drawSettingsScreen();
             }
             break;
@@ -558,14 +464,14 @@ void handleTouch( int x, int y ) {
             break;
         }
         case REGIONALCONFIG: {
-            if ( x >= 160 - 55 && x <= 160 + 55 && y >= 60 - 15 && y <= 60 + 15 ) {
-                regionAutoMode = !regionAutoMode;
+            if(SL::mode(0).hit(x,y)||SL::mode(1).hit(x,y)){
+                regionAutoMode=SL::mode(0).hit(x,y);
                 prefs.begin( "sys", false );
                 prefs.putBool( "regionAuto", regionAutoMode );
                 prefs.end();
                 drawRegionalScreen();
             }
-            else if ( !regionAutoMode && x >= 120 && x <= 148 && y >= 172 && y <= 188 ) {
+            else if ( !regionAutoMode && SL::zone(0).hit(x,y) ) {
                 gmtOffset_sec += 3600;
                 if ( gmtOffset_sec > 50400 ) {
                     gmtOffset_sec = 50400;
@@ -586,7 +492,7 @@ void handleTouch( int x, int y ) {
                 drawRegionalScreen();
 
             }
-            else if ( !regionAutoMode && x >= 155 && x <= 183 && y >= 172 && y <= 188 ) {
+            else if ( !regionAutoMode && SL::zone(1).hit(x,y) ) {
                 gmtOffset_sec -= 3600;
                 if ( gmtOffset_sec < -43200 ) {
                     gmtOffset_sec = -43200;
@@ -607,7 +513,7 @@ void handleTouch( int x, int y ) {
                 drawRegionalScreen();
 
             }
-            else if ( !regionAutoMode && x >= 195 && x <= 267 && y >= 172 && y <= 188 ) {
+            else if ( !regionAutoMode && SL::dst.hit(x,y) ) {
                 manualDstActive = !manualDstActive;
                 int effectiveOffsetD = gmtOffset_sec + ( manualDstActive ? 3600 : 0 );
                 int posixOff = -( effectiveOffsetD / 3600 );
@@ -622,7 +528,7 @@ void handleTouch( int x, int y ) {
                 drawRegionalDstButton();
 
             }
-            else if ( x >= 40 && x <= 145 && y >= 205 && y <= 235 ) {
+            else if ( SL::action.hit(x,y) ) {
                 if ( regionAutoMode ) {
                     drawSyncOverlay( "Syncing...", false );
                     String syncErr = syncRegion();
@@ -656,9 +562,8 @@ void handleTouch( int x, int y ) {
                     drawCountrySelection();
                 }
             }
-            else if ( x >= 155 && x <= 260 && y >= 205 && y <= 235 ) {
+            else if ( SL::back.hit(x,y) ) {
                 currentState = SETTINGS;
-                menuOffset = 0;
                 drawSettingsScreen();
             }
             break;
@@ -764,12 +669,12 @@ void handleTouch( int x, int y ) {
         }
 
         case LOCATIONCONFIRM: {
-            if ( x >= 40 && x <= 145 && y >= 205 && y <= 235 ) {
+            if ( SL::action.hit(x,y) ) {
                 applyLocation();
                 currentState = CLOCK;
                 lastSec = -1;
             }
-            else if ( x >= 155 && x <= 260 && y >= 205 && y <= 235 ) {
+            else if ( SL::back.hit(x,y) ) {
                 currentState = CITYSELECT;
                 drawCitySelection();
             }
@@ -964,24 +869,15 @@ void handleTouch( int x, int y ) {
         }
         case FIRMWARE_SETTINGS: {
             // Back button (unified position matching other menus)
-            if ( x >= 230 && x <= 280 && y >= 125 && y <= 175 ) {
+            if ( SL::back.hit(x,y) ) {
                 currentState = SETTINGS;
-                menuOffset = 0;
                 drawSettingsScreen();
 
                 break;
             }
 
-            // Radio buttons for install mode (Auto and By user only)
-            // V drawFirmwareScreen:
-            // yPos = 60 (Current) => 85 (Available) => 120 (Install mode) => 145 (first radio button)
-            // First radio button:  btnY = 145 + (0 * 25) = 145
-            // Second radio button: btnY = 145 + (1 * 25) = 170
-            for ( int i = 0; i < 2; i++ ) {
-                int btnY = 145 + ( i * 25 ); // FIXED: 145 instead of 120
-                // Circle centred on btnY, radius 6px
-                // Touch area: wider for better UX (+/-10px from centre)
-                if ( x >= 10 && x <= 30 && y >= btnY - 10 && y <= btnY + 10 ) {
+            for(int i=0;i<2;i++){
+                if ( SL::installMode(i).hit(x,y) ) {
                     otaInstallMode = i;
                     prefs.begin( "sys", false );
                     prefs.putInt( "otaMode", otaInstallMode );
@@ -994,7 +890,7 @@ void handleTouch( int x, int y ) {
             }
 
             // CHECK NOW / INSTALL button
-            if ( x >= 10 && x <= 150 && y >= 190 && y <= 220 ) {
+            if ( SL::action.hit(x,y) && (updateAvailable || *VERSION_CHECK_URL) ) {
                 if ( updateAvailable ) {
                     // INSTALL - always perform update (Manual mode no longer exists)
                     performOTAUpdate();
@@ -1020,7 +916,7 @@ void handleTouch( int x, int y ) {
 
         case GRAPHICSCONFIG: {
             // ... (Theme code stays the same) ...
-            if ( x >= 20 && x <= 70 && y >= 65 && y <= 95 ) {
+            if ( SL::theme(0).hit(x,y) ) {
                 themeMode = THEME_DARK;
                 isWhiteTheme = false;
                 prefs.begin( "sys", false );
@@ -1032,7 +928,7 @@ void handleTouch( int x, int y ) {
 
                 break;
             }
-            if ( x >= 80 && x <= 130 && y >= 65 && y <= 95 ) {
+            if ( SL::theme(1).hit(x,y) ) {
                 themeMode = THEME_WHITE;
                 isWhiteTheme = true;
                 prefs.begin( "sys", false );
@@ -1044,7 +940,7 @@ void handleTouch( int x, int y ) {
 
                 break;
             }
-            if ( x >= 140 && x <= 190 && y >= 65 && y <= 95 ) {
+            if ( SL::theme(2).hit(x,y) ) {
                 themeMode = THEME_BLUE;
                 prefs.begin( "sys", false );
                 prefs.putInt( "themeMode", themeMode );
@@ -1054,7 +950,7 @@ void handleTouch( int x, int y ) {
 
                 break;
             }
-            if ( x >= 200 && x <= 250 && y >= 65 && y <= 95 ) {
+            if ( SL::theme(3).hit(x,y) ) {
                 themeMode = THEME_YELLOW;
                 prefs.begin( "sys", false );
                 prefs.putInt( "themeMode", themeMode );
@@ -1066,7 +962,7 @@ void handleTouch( int x, int y ) {
             }
 
             // === NEW INVERT BUTTON ===
-            if ( x >= 260 && x <= 310 && y >= 65 && y <= 95 ) {
+            if ( SL::theme(4).hit(x,y) ) {
                 log_d( "[INVERT] Toggle: %s -> %s", invertColors ? "TRUE" : "FALSE", !invertColors ? "TRUE" : "FALSE" );
                 invertColors = !invertColors;
 
@@ -1095,9 +991,8 @@ void handleTouch( int x, int y ) {
             }
 
             // === NEW BRIGHTNESS CONTROL (COMPACT) ===
-            // Slider is now at x=10, width=130
-            if ( x >= 10 && x <= 140 && y >= 125 && y <= 137 ) {
-                int newBrightness = map( x - 10, 0, 130, 0, 255 );
+            if ( SL::slider.hit(x,y) ) {
+                int newBrightness = map(constrain(x,100,260),100,260,0,255);
                 brightness = constrain( newBrightness, BRIGHT_MIN, 255 );
                 // Cap autoDimLevel so it never exceeds the new normal brightness
                 int brightPct = brightness * 100 / 255;
@@ -1106,7 +1001,6 @@ void handleTouch( int x, int y ) {
                     prefs.begin( "sys", false );
                     prefs.putInt( "autoDimLevel", autoDimLevel );
                     prefs.end();
-                    redrawAutoDimLevel();   // update the displayed value without a full redraw
                 }
                 // Throttle NVS writes to ≤1 per 500 ms — flash writes can stall the bus
                 static unsigned long lastNVSSaveBright = 0;
@@ -1117,25 +1011,23 @@ void handleTouch( int x, int y ) {
                     lastNVSSaveBright = millis();
                 }
                 backlightSet( brightness );
-                redrawBrightnessSlider();   // partial repaint — no fillScreen flash
+                drawGraphicsScreen();
                 break;
             }
 
             // === NEW ANALOG / DIGITAL TOGGLE ===
-            // Oblast: x >= 200, y cca 115-143
-            if ( x >= 200 && x <= 310 && y >= 115 && y <= 145 ) {
+            if ( SL::toggle(0).hit(x,y) ) {
                 isDigitalClock = !isDigitalClock;
                 prefs.begin( "sys", false );
                 prefs.putBool( "digiClock", isDigitalClock );
                 prefs.end();
-                redrawDigiAnaToggle();
+                drawGraphicsScreen();
 
                 break;
             }
 
             // === ROTATE 180° TOGGLE ===
-            // Matches draw region: rotX=200, rotY=148, rotW=110, rotH=22
-            if ( x >= 200 && x <= 310 && y >= 148 && y <= 170 ) {
+            if ( SL::toggle(1).hit(x,y) ) {
                 displayFlipped = !displayFlipped;
                 prefs.begin( "sys", false );
                 prefs.putBool( "dispFlip", displayFlipped );
@@ -1163,91 +1055,60 @@ void handleTouch( int x, int y ) {
             }
 
             // Back button
-            if ( x >= 252 && x <= 308 && y >= 182 && y <= 238 ) {
+            if ( SL::back.hit(x,y) ) {
                 currentState = SETTINGS;
-                menuOffset = 0;
                 drawSettingsScreen();
 
                 break;
             }
 
-            // ... (Rest of AutoDim code stays the same) ...
-            if ( x >= 10 && x <= 38 && y >= 175 && y <= 191 ) {
-                // ... AutoDim ON code ...
-                autoDimEnabled = true;
+            if(SL::toggle(2).hit(x,y)){
+                autoDimEnabled=!autoDimEnabled;
                 prefs.begin( "sys", false );
                 prefs.putBool( "autoDimEnabled", autoDimEnabled );
                 prefs.end();
-                redrawAutoDimSection();
+                drawGraphicsScreen();
 
                 break;
             }
-            if ( x >= 10 && x <= 38 && y >= 195 && y <= 211 ) {
-                // ... AutoDim OFF code ...
-                autoDimEnabled = false;
-                prefs.begin( "sys", false );
-                prefs.putBool( "autoDimEnabled", autoDimEnabled );
-                prefs.end();
-                redrawAutoDimSection();
-
-                break;
-            }
-            // ... (zbytek AutoDim logiky ponech beze změny) ...
-            // COPY THE ENTIRE AUTODIM BLOCK FROM THE ORIGINAL FILE IF UNCERTAIN.
-            // This just indicates that the rest of case GRAPHICSCONFIG is unchanged
-
-            // AUTODIM LOGIC CONTINUATION (for completeness in copy-paste block):
-            if ( autoDimEnabled ) {
-                int startX = 50;
-                int startY = 178;
-                int lineHeight = 16;
-                int startTimeX = startX + 50;
-                int startPlusX = startTimeX + 50;
-                int startMinusX = startPlusX + 26;
-                int btnW = 16;
-                if ( x >= startPlusX && x <= startPlusX + btnW && y >= startY - 6 && y <= startY + 6 ) {
+            if(autoDimEnabled){
+                if ( SL::adjust(0,0).hit(x,y) ) {
                     autoDimStart = ( autoDimStart + 1 ) % 24;
                     prefs.begin( "sys", false );
                     prefs.putInt( "autoDimStart", autoDimStart );
                     prefs.end();
-                    redrawAutoDimStart();
+                    drawGraphicsScreen();
 
                     break;
                 }
-                if ( x >= startMinusX && x <= startMinusX + btnW && y >= startY - 6 && y <= startY + 6 ) {
+                if ( SL::adjust(0,1).hit(x,y) ) {
                     autoDimStart = ( autoDimStart - 1 + 24 ) % 24;
                     prefs.begin( "sys", false );
                     prefs.putInt( "autoDimStart", autoDimStart );
                     prefs.end();
-                    redrawAutoDimStart();
+                    drawGraphicsScreen();
 
                     break;
                 }
-                int endY = startY + lineHeight;
-                int endPlusX = startTimeX + 50;
-                int endMinusX = endPlusX + 26;
-                if ( x >= endPlusX && x <= endPlusX + btnW && y >= endY - 6 && y <= endY + 6 ) {
+                if ( SL::adjust(1,0).hit(x,y) ) {
                     autoDimEnd = ( autoDimEnd + 1 ) % 24;
                     prefs.begin( "sys", false );
                     prefs.putInt( "autoDimEnd", autoDimEnd );
                     prefs.end();
-                    redrawAutoDimEnd();
+                    drawGraphicsScreen();
 
                     break;
                 }
-                if ( x >= endMinusX && x <= endMinusX + btnW && y >= endY - 6 && y <= endY + 6 ) {
+                if ( SL::adjust(1,1).hit(x,y) ) {
                     autoDimEnd = ( autoDimEnd - 1 + 24 ) % 24;
                     prefs.begin( "sys", false );
                     prefs.putInt( "autoDimEnd", autoDimEnd );
                     prefs.end();
-                    redrawAutoDimEnd();
+                    drawGraphicsScreen();
 
                     break;
                 }
-                int levelY = endY + lineHeight;
-                int levelPlusX = startTimeX + 50;
-                int levelMinusX = levelPlusX + 26;
-                if ( x >= levelPlusX && x <= levelPlusX + btnW && y >= levelY - 6 && y <= levelY + 6 ) {
+                if ( SL::adjust(2,0).hit(x,y) ) {
                     int brightPct = brightness * 100 / 255;
                     // Snap up to next 5% grid point, then cap at normal brightness
                     int next = ( ( autoDimLevel / 5 ) + 1 ) * 5;
@@ -1255,18 +1116,18 @@ void handleTouch( int x, int y ) {
                     prefs.begin( "sys", false );
                     prefs.putInt( "autoDimLevel", autoDimLevel );
                     prefs.end();
-                    redrawAutoDimLevel();
+                    drawGraphicsScreen();
 
                     break;
                 }
-                if ( x >= levelMinusX && x <= levelMinusX + btnW && y >= levelY - 6 && y <= levelY + 6 ) {
+                if ( SL::adjust(2,1).hit(x,y) ) {
                     // Snap down to previous 5% grid point (floor), minimum 0
                     int prev = ( ( autoDimLevel - 1 ) / 5 ) * 5;
                     autoDimLevel = max( prev, 0 );
                     prefs.begin( "sys", false );
                     prefs.putInt( "autoDimLevel", autoDimLevel );
                     prefs.end();
-                    redrawAutoDimLevel();
+                    drawGraphicsScreen();
 
                     break;
                 }

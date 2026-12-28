@@ -1,3 +1,4 @@
+#include "settings_layout.h"
 #include "tap_guide.h"
 #include "../hal/touch_input.h"
 #include "../net/clock_web.h"
@@ -30,11 +31,6 @@ extern uint16_t yellowLight;
 extern uint16_t yellowDark;
 
 // Layout
-extern const int MENU_BASE_Y;
-extern const int MENU_ITEM_HEIGHT;
-extern const int MENU_ITEM_GAP;
-extern const int MENU_ITEM_SPACING;
-extern int menuOffset;
 extern int countryOffset;
 extern int cityOffset;
 
@@ -510,475 +506,148 @@ void drawCustomCountryInput() {
 
 // ---------------------------------------------------------------------------
 
-int getMenuItemY( int itemIndex ) {
-    return MENU_BASE_Y + itemIndex * MENU_ITEM_SPACING;
+namespace SettingsUI {
+using namespace SettingsLayout;
+static bool light(){return themeMode==THEME_WHITE;}
+static uint16_t base(){return light()?0xef7f:themeMode==THEME_BLUE?0x0086:0x0843;}
+static uint16_t panelColor(){return light()?0xffff:themeMode==THEME_BLUE?0x11ce:0x1929;}
+static uint16_t ink(){return light()?0x1085:0xffff;}
+static uint16_t accent(){return themeMode==THEME_YELLOW?0xff48:light()?0x0333:0x5756;}
+static void text(String s,int x,int y,uint16_t fg,uint16_t bg,int font=2,int limit=0){
+    if(limit && tft.textWidth(s,font)>limit){
+        while(s.length() && tft.textWidth(s+"...",font)>limit)s.remove(s.length()-1);
+        s+="...";
+    }
+    tft.setTextColor(fg,bg);
+    tft.drawString(s,x,y,font);
 }
-
-bool isTouchInMenuItem( int x, int y, int itemIndex ) {
-    int yPos = getMenuItemY( itemIndex );
-    return ( x >= 40 && x <= 220 && y >= yPos && y <= yPos + MENU_ITEM_HEIGHT );
+static void button(Box b,String title,bool selected=false){
+    uint16_t bg=selected?accent():panelColor();
+    tft.fillRoundRect(b.x,b.y,b.w,b.h,8,bg);
+    text(title,b.x+b.w/2,b.y+b.h/2,selected?(light()?0xffff:0x0843):ink(),bg,2,b.w-6);
 }
-
-void drawSettingsScreen() {
-    clearCanvas( getBgColor() );
-    tft.setTextColor( getTextColor() );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "SETTINGS", 160, 30, 4 );
-
-    String menuItems[] = {"WiFi Setup", "Weather", "Regional", "Graphics", "Firmware", "Calibrate"};
-    uint16_t colors[]  = {TFT_BLUE, TFT_BLUE, TFT_BLUE, TFT_BLUE, TFT_BLUE, TFT_ORANGE};
-
-    int totalItems   = 6;
-    int visibleItems = 4;  // How many fit on screen at once
-
-    for ( int i = 0; i < totalItems; i++ ) {
-        if ( i >= menuOffset && i < menuOffset + visibleItems ) {
-            int yPos = getMenuItemY( i - menuOffset );
-            tft.drawRoundRect( 40, yPos, 180, MENU_ITEM_HEIGHT, 6, colors[ i ] );
-            tft.drawRoundRect( 39, yPos - 1, 182, MENU_ITEM_HEIGHT + 2, 6, colors[ i ] ); // Thick border!
-            tft.fillRoundRect( 41, yPos + 1, 178, MENU_ITEM_HEIGHT - 2, 5, getBgColor() ); // Fill
-            tft.drawString( menuItems[ i ], 130, yPos + 17, 2 );
+static void header(const char *title){
+    clearCanvas(base());
+    tft.setFreeFont(nullptr);tft.setTextSize(1);tft.setTextDatum(MC_DATUM);
+    button(back,"< Back");
+    text(title,160,22,ink(),base(),4);
+}
+static void row(int y,const char *name,String value){
+    tft.fillRoundRect(6,y,308,40,8,panelColor());
+    text(name,57,y+20,ink(),panelColor());
+    text(value,206,y+20,accent(),panelColor(),2,202);
+}
+static void symbol(int id,int x,int y,uint16_t c){
+    if(id==0){
+        for(int r=6;r<=14;r+=4)for(int a=-r*3/4;a<=r*3/4;a++)
+            tft.drawFastVLine(x+a,y+7-int(sqrtf(r*r-a*a)),2,c);
+        tft.fillCircle(x,y+7,2,c);
+    }else if(id==1){
+        tft.fillCircle(x+4,y-5,6,c);
+        tft.fillCircle(x-3,y+2,7,ink());
+        tft.fillRoundRect(x-12,y+1,24,8,4,ink());
+    }else if(id==2){
+        tft.drawCircle(x,y,11,c);
+        tft.drawFastHLine(x-10,y,21,c);
+        tft.drawRoundRect(x-5,y-10,11,21,5,c);
+    }else if(id==3){
+        tft.drawRoundRect(x-12,y-9,25,16,3,c);
+        tft.drawFastVLine(x,y+7,4,c);
+        tft.drawFastHLine(x-6,y+10,13,c);
+    }else if(id==4){
+        tft.drawRoundRect(x-8,y-8,17,17,3,c);
+        tft.fillRect(x-3,y-3,7,7,c);
+        for(int j=-5;j<=5;j+=5){
+            tft.drawFastVLine(x+j,y-12,4,c);tft.drawFastVLine(x+j,y+9,4,c);
+            tft.drawFastHLine(x-12,y+j,4,c);tft.drawFastHLine(x+9,y+j,4,c);
         }
-    }
-
-    // Up arrow (if not at start)
-    if ( menuOffset > 0 ) {
-        tft.drawRoundRect( 230, 70, 50, 50, 4, TFT_BLUE );
-        drawArrowUp( 230, 70, TFT_BLUE );
-    }
-
-    // Back button
-    tft.drawRoundRect( 230, 125, 50, 50, 4, TFT_RED );
-    drawArrowBack( 230, 125, TFT_RED );
-
-    // Down arrow (if more than 4 items)
-    if ( menuOffset < ( totalItems - visibleItems ) ) {
-        tft.drawRoundRect( 230, 180, 50, 50, 4, TFT_BLUE );
-        drawArrowDown( 230, 180, TFT_BLUE );
-    }
-    TapGuide::drawButton();
-}
-
-void drawWeatherScreen() {
-    uint16_t bg = getBgColor();
-    uint16_t txt = getTextColor();
-    clearCanvas( bg );
-
-    // ===== NADPIS =====
-    tft.setFreeFont( &FreeSans12pt7b );
-    tft.setTextColor( TFT_ORANGE, bg );
-    tft.setTextDatum( TC_DATUM );
-    tft.drawString( "Weather Settings", 160, 5 );
-
-    // ===== MĚSTO =====
-    tft.setFreeFont( &FreeSans9pt7b );
-    tft.setTextColor( TFT_SKYBLUE, bg );
-    tft.setTextDatum( TC_DATUM );
-    String cityDisp = ( cityName == "" ) ? "Not set (Use Regional)" : cityName;
-    if ( cityDisp.length() > 22 ) {
-        cityDisp = cityDisp.substring( 0, 19 ) + "...";
-    }
-    tft.drawString( cityDisp, 160, 38 );
-
-    tft.setFreeFont( NULL );
-    tft.setTextDatum( MC_DATUM );
-
-    // ===== 3 SLOUPCE JEDNOTEK - LABELS =====
-    tft.setTextColor( txt, bg );
-    tft.drawString( "Temperature", 50, 68, 1 );
-    tft.drawString( "Wind speed", 160, 68, 1 );
-    tft.drawString( "Pressure", 270, 68, 1 );
-
-    // ===== SLOUPEC 1: TEPLOTA =====
-    int btnH = 20;
-    int btnY = 80;
-    if ( !weatherUnitF ) {
-        tft.fillRoundRect( 8,  btnY, 38, btnH, 3, TFT_GREEN );
-        tft.setTextColor( TFT_WHITE, TFT_GREEN );
-        tft.drawString( "C", 27, btnY + 10, 1 );
-        tft.drawRoundRect( 50, btnY, 38, btnH, 3, TFT_BLUE );
-        tft.setTextColor( txt, bg );
-        tft.drawString( "F", 69, btnY + 10, 1 );
-    }
-    else {
-        tft.drawRoundRect( 8,  btnY, 38, btnH, 3, TFT_BLUE );
-        tft.setTextColor( txt, bg );
-        tft.drawString( "C", 27, btnY + 10, 1 );
-        tft.fillRoundRect( 50, btnY, 38, btnH, 3, TFT_GREEN );
-        tft.setTextColor( TFT_WHITE, TFT_GREEN );
-        tft.drawString( "F", 69, btnY + 10, 1 );
-    }
-
-    // ===== COLUMN 2: WIND =====
-    tft.setTextColor( txt, bg );
-    if ( !weatherUnitMph ) {
-        tft.fillRoundRect( 115, btnY, 38, btnH, 3, TFT_GREEN );
-        tft.setTextColor( TFT_WHITE, TFT_GREEN );
-        tft.drawString( "km/h", 134, btnY + 10, 1 );
-        tft.drawRoundRect( 157, btnY, 38, btnH, 3, TFT_BLUE );
-        tft.setTextColor( txt, bg );
-        tft.drawString( "mph", 176, btnY + 10, 1 );
-    }
-    else {
-        tft.drawRoundRect( 115, btnY, 38, btnH, 3, TFT_BLUE );
-        tft.setTextColor( txt, bg );
-        tft.drawString( "km/h", 134, btnY + 10, 1 );
-        tft.fillRoundRect( 157, btnY, 38, btnH, 3, TFT_GREEN );
-        tft.setTextColor( TFT_WHITE, TFT_GREEN );
-        tft.drawString( "mph", 176, btnY + 10, 1 );
-    }
-
-    // ===== SLOUPEC 3: TLAK =====
-    tft.setTextColor( txt, bg );
-    if ( !weatherUnitInHg ) {
-        tft.fillRoundRect( 222, btnY, 38, btnH, 3, TFT_GREEN );
-        tft.setTextColor( TFT_WHITE, TFT_GREEN );
-        tft.drawString( "hPa", 241, btnY + 10, 1 );
-        tft.drawRoundRect( 264, btnY, 38, btnH, 3, TFT_BLUE );
-        tft.setTextColor( txt, bg );
-        tft.drawString( "inHg", 283, btnY + 10, 1 );
-    }
-    else {
-        tft.drawRoundRect( 222, btnY, 38, btnH, 3, TFT_BLUE );
-        tft.setTextColor( txt, bg );
-        tft.drawString( "hPa", 241, btnY + 10, 1 );
-        tft.fillRoundRect( 264, btnY, 38, btnH, 3, TFT_GREEN );
-        tft.setTextColor( TFT_WHITE, TFT_GREEN );
-        tft.drawString( "inHg", 283, btnY + 10, 1 );
-    }
-
-    // ===== COORDINATES + EDIT =====
-    tft.setTextColor( txt, bg );
-    tft.setTextDatum( ML_DATUM );
-    String coordStr = "Coord: " + String( lat, 2 ) + ", " + String( lon, 2 );
-    tft.drawString( coordStr, 8, 118, 1 );
-    tft.drawRoundRect( 232, 110, 60, 16, 3, TFT_SKYBLUE );
-    tft.setTextColor( TFT_SKYBLUE, bg );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "EDIT", 262, 118, 1 );
-
-    // ===== INFO =====
-    tft.setTextColor( txt, bg );
-    tft.drawString( "Updates every 30 min", 160, 138, 1 );
-
-    // ===== BACK BUTTON =====
-    tft.fillRoundRect( 40, 152, 240, 16, 4, TFT_DARKGREY );
-    tft.setTextColor( TFT_WHITE );
-    tft.drawString( "BACK TO SETTINGS", 160, 160, 1 );
-    if (WiFi.status()==WL_CONNECTED) {
-        tft.setTextColor(txt,bg);
-        tft.drawString("http://"+WiFi.localIP().toString(),160,191,2);
-        tft.drawString("Web code  "+clockWebCode(),160,216,2);
+    }else{
+        tft.drawCircle(x,y,9,c);tft.drawFastHLine(x-13,y,27,c);tft.drawFastVLine(x,y-13,27,c);
     }
 }
-
-// Repaint only the DST toggle button — avoids a full fillScreen redraw
-void drawRegionalDstButton() {
-    uint16_t bg = getBgColor();
-    tft.setTextDatum( MC_DATUM );
-    tft.fillRoundRect( 195, 172, 72, 16, 3, bg );   // erase previous state
-    if ( manualDstActive ) {
-        tft.fillRoundRect( 195, 172, 72, 16, 3, TFT_ORANGE );
-        tft.setTextColor( TFT_WHITE );
-    }
-    else {
-        tft.drawRoundRect( 195, 172, 72, 16, 3, getTextColor() );
-        tft.setTextColor( getTextColor() );
-    }
-    tft.drawString( manualDstActive ? "DST: ON" : "DST: OFF", 231, 180, 2 );
 }
-
-void redrawAutoDimStart() {
-    const int timeX = 100;   // startX(50) + 50
-    const int timeY = 178;   // onY(175) + 3
-    tft.fillRect( timeX, timeY - 6, 35, 12, getBgColor() );
-    tft.setTextDatum( ML_DATUM );
-    tft.setTextColor( getTextColor() );
-    tft.drawString( String( autoDimStart ) + "h", timeX, timeY, 1 );
-}
-
-void redrawAutoDimEnd() {
-    const int timeX = 100;   // startX(50) + 50
-    const int timeY = 194;   // onY(175) + 3 + lineHeight(16)
-    tft.fillRect( timeX, timeY - 6, 35, 12, getBgColor() );
-    tft.setTextDatum( ML_DATUM );
-    tft.setTextColor( getTextColor() );
-    tft.drawString( String( autoDimEnd ) + "h", timeX, timeY, 1 );
-}
-
-void redrawAutoDimSection() {
-    // Clear the Auto Dim area — width capped at 195 to stay clear of the
-    // NRM/FLP control (x=200) and the back button (x=252) on the right side
-    const int areaX = 0, areaY = 150, areaW = 195, areaH = 75;
-    uint16_t bg  = getBgColor();
-    uint16_t txt = getTextColor();
-    tft.fillRect( areaX, areaY, areaW, areaH, bg );
-
-    tft.setTextDatum( ML_DATUM );
-    tft.setTextColor( txt );
-    tft.drawString( "Auto Dim", 10, 155, 2 );
-
-    // ON / OFF buttons
-    const int onX = 10, onY = 175, offX = 10, offY = 195;
-    const int btnW = 28, btnH = 16;
-    if ( autoDimEnabled ) {
-        tft.fillRoundRect( onX,  onY,  btnW, btnH, 3, TFT_GREEN );
-        tft.fillRoundRect( offX, offY, btnW, btnH, 3, TFT_BLUE );
-    }
-    else {
-        tft.fillRoundRect( onX,  onY,  btnW, btnH, 3, TFT_BLUE );
-        tft.fillRoundRect( offX, offY, btnW, btnH, 3, TFT_GREEN );
-    }
-    tft.setTextColor( TFT_WHITE );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "ON",  onX  + btnW / 2, onY  + btnH / 2, 1 );
-    tft.drawString( "OFF", offX + btnW / 2, offY + btnH / 2, 1 );
-
-    if ( autoDimEnabled ) {
-        const int startX = 50, startY = 178, lineH = 16, timeX = 100;
-        const int btnW16 = 16;
-        tft.setTextDatum( ML_DATUM );
-        tft.setTextColor( txt );
-        tft.drawString( "Start", startX, startY,        1 );
-        tft.drawString( String( autoDimStart ) + "h", timeX, startY, 1 );
-        int endY = startY + lineH;
-        tft.drawString( "End",   startX, endY,           1 );
-        tft.drawString( String( autoDimEnd )   + "h", timeX, endY,   1 );
-        int levelY = endY + lineH;
-        tft.drawString( "Level", startX, levelY,         1 );
-        tft.drawString( String( autoDimLevel ) + "%", timeX, levelY, 1 );
-        // redraw the +/- buttons
-        auto drawPlusBtn = [ & ]( int rx, int ry ) {
-            tft.drawRoundRect( rx, ry, btnW16, 12, 2, TFT_GREEN );
-            int cx = rx + btnW16 / 2, cy = ry + 6;
-            tft.drawFastHLine( cx - 3, cy, 7, TFT_GREEN );
-            tft.drawFastVLine( cx, cy - 3, 7, TFT_GREEN );
-        };
-        auto drawMinusBtn = [ & ]( int rx, int ry ) {
-            tft.drawRoundRect( rx, ry, btnW16, 12, 2, TFT_GREEN );
-            int cx = rx + btnW16 / 2, cy = ry + 6;
-            tft.drawFastHLine( cx - 3, cy, 7, TFT_GREEN );
-        };
-        int plusX  = timeX + 50;
-        drawPlusBtn(  plusX,      startY - 6 );
-        drawMinusBtn( plusX + 26, startY - 6 );
-        drawPlusBtn(  plusX,      endY   - 6 );
-        drawMinusBtn( plusX + 26, endY   - 6 );
-        drawPlusBtn(  plusX,      levelY - 6 );
-        drawMinusBtn( plusX + 26, levelY - 6 );
+void drawSettingsScreen(){
+    using namespace SettingsUI;
+    header("Settings");
+    button(help,"?  Guide");
+    const char *names[]={"Wi-Fi","Weather","Regional","Graphics","Firmware","Calibrate"};
+    for(int i=0;i<6;i++){
+        auto b=tile(i);
+        tft.fillRoundRect(b.x,b.y,b.w,b.h,10,panelColor());
+        symbol(i,b.x+24,b.y+29,i==5&&!light()?0xff28:accent());
+        text(names[i],b.x+86,b.y+29,ink(),panelColor());
+        text(">",b.x+138,b.y+29,accent(),panelColor());
     }
 }
-
-void redrawDigiAnaToggle() {
-    const int swX = 200, swY = 115, swW = 110, swH = 28;
-    uint16_t bg = getBgColor();
-    uint16_t activeColor = TFT_GREEN;
-    if ( themeMode == THEME_BLUE ) {
-        activeColor = blueLight;
+void drawWeatherScreen(){
+    using namespace SettingsUI;
+    header("Weather");
+    text(cityName.length()?cityName:String("Set city in Regional"),160,52,accent(),base(),2,300);
+    const char *labels[]={"Temperature","Wind","Pressure"};
+    const char *units[]={"C","F","km/h","mph","hPa","inHg"};
+    bool selected[]={weatherUnitF,weatherUnitMph,weatherUnitInHg};
+    for(int i=0;i<3;i++){
+        text(labels[i],56+104*i,76,ink(),base());
+        for(int j=0;j<2;j++)button(unit(i*2+j),units[i*2+j],selected[i]==j);
     }
-    if ( themeMode == THEME_YELLOW ) {
-        activeColor = yellowDark;
-    }
-    // Clear interior, keep the border rect
-    tft.fillRect( swX + 1, swY + 1, swW - 2, swH - 2, bg );
-    if ( !isDigitalClock ) {
-        tft.fillRect( swX + 2, swY + 2, ( swW / 2 ) - 2, swH - 4, activeColor );
-        tft.setTextDatum( MC_DATUM );
-        tft.setTextColor( TFT_WHITE );
-        tft.drawString( "ANA",  swX + ( swW / 4 ),     swY + ( swH / 2 ), 2 );
-        tft.setTextColor( getTextColor() );
-        tft.drawString( "DIGI", swX + ( 3 * swW / 4 ), swY + ( swH / 2 ), 2 );
-    }
-    else {
-        tft.fillRect( swX + ( swW / 2 ), swY + 2, ( swW / 2 ) - 2, swH - 4, activeColor );
-        tft.setTextDatum( MC_DATUM );
-        tft.setTextColor( getTextColor() );
-        tft.drawString( "ANA",  swX + ( swW / 4 ),     swY + ( swH / 2 ), 2 );
-        tft.setTextColor( TFT_WHITE );
-        tft.drawString( "DIGI", swX + ( 3 * swW / 4 ), swY + ( swH / 2 ), 2 );
-    }
+    text(String(lat,4)+", "+String(lon,4),113,144,ink(),base(),2,202);
+    button(coords,"Edit");
+    tft.fillRoundRect(6,167,308,68,10,panelColor());
+    if(WiFi.status()==WL_CONNECTED){
+        text(String("http://")+WiFi.localIP().toString(),160,181,ink(),panelColor());
+        text(String("Web code   ")+clockWebCode(),160,202,accent(),panelColor());
+    }else text("Web controls offline",160,192,ink(),panelColor());
+    text("Weather refresh every 30 min",160,223,ink(),panelColor(),2);
 }
-
-// Erase the sync overlay box and restore the Regional screen content beneath it
-void clearSyncOverlay() {
-    const int bx = 50, by = 80, bw = 220, bh = 90;
-    uint16_t bg  = getBgColor();
-    uint16_t txt = getTextColor();
-    tft.fillRoundRect( bx, by, bw, bh, 8, bg );    // erase overlay
-    // The overlay covers the city and timezone label rows — redraw them
-    tft.setTextDatum( ML_DATUM );
-    tft.setTextColor( txt );
-    tft.drawString( "City", 40, 110, 2 );
-    tft.setTextColor( TFT_SKYBLUE );
-    tft.drawString( cityName != "" ? cityName : "---", 40, 130, 2 );
-    tft.setTextColor( txt );
-    tft.drawString( "Timezone", 40, 160, 2 );
+void drawRegionalDstButton(){
+    SettingsUI::button(SettingsLayout::dst,manualDstActive?"DST on":"DST off",manualDstActive);
 }
-
-void drawRegionalScreen() {
-    clearCanvas( getBgColor() );
-    tft.setTextColor( getTextColor() );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "REGIONAL SETUP", 160, 30, 4 );
-
-    int toggleX = 160;
-    int toggleY = 60;
-
-    if ( regionAutoMode ) {
-        tft.fillRoundRect( toggleX - 55, toggleY - 15, 50, 30, 4, TFT_GREEN );
-        tft.setTextColor( TFT_WHITE );
-        tft.drawString( "AUTO", toggleX - 30, toggleY, 2 );
-        tft.drawRoundRect( toggleX + 5, toggleY - 15, 50, 30, 4, TFT_BLUE );
-        tft.setTextColor( getTextColor() );
-        tft.drawString( "MANUAL", toggleX + 30, toggleY, 2 );
+void drawRegionalScreen(){
+    using namespace SettingsUI;
+    header("Regional");
+    button(mode(0),"Automatic",regionAutoMode);
+    button(mode(1),"Manual",!regionAutoMode);
+    row(93,"City",cityName.length()?cityName:String("Not set"));
+    char tz[22];
+    long offset=labs(gmtOffset_sec);
+    snprintf(tz,sizeof tz,"UTC%c%02ld:%02ld",gmtOffset_sec<0?'-':'+',offset/3600,offset/60%60);
+    if(regionAutoMode)row(145,"Time zone",tz);
+    else{
+        text(tz,55,165,ink(),base());
+        button(zone(0),"+");button(zone(1),"-");drawRegionalDstButton();
     }
-    else {
-        tft.drawRoundRect( toggleX - 55, toggleY - 15, 50, 30, 4, TFT_BLUE );
-        tft.setTextColor( getTextColor() );
-        tft.drawString( "AUTO", toggleX - 30, toggleY, 2 );
-        tft.fillRoundRect( toggleX + 5, toggleY - 15, 50, 30, 4, TFT_GREEN );
-        tft.setTextColor( TFT_WHITE );
-        tft.drawString( "MANUAL", toggleX + 30, toggleY, 2 );
-    }
-
-    tft.setTextDatum( ML_DATUM );
-    tft.setTextColor( getTextColor() );
-    tft.drawString( "City", 40, 110, 2 );
-    tft.setTextColor( TFT_SKYBLUE );
-    tft.drawString( cityName != "" ? cityName : "---", 40, 130, 2 );
-
-    tft.setTextColor( getTextColor() );
-    tft.drawString( "Timezone", 40, 160, 2 );
-    tft.setTextColor( TFT_SKYBLUE );
-    int tzHours = gmtOffset_sec / 3600;
-    String tzStr = ( tzHours >= 0 ? "+" : "" ) + String( tzHours ) + "h";
-    tft.drawString( tzStr, 40, 180, 2 );
-    if ( !regionAutoMode ) {
-        tft.setTextDatum( MC_DATUM );
-        tft.drawRoundRect( 120, 172, 28, 16, 3, TFT_GREEN );
-        tft.setTextColor( TFT_GREEN );
-        tft.drawString( "+", 134, 180, 2 );
-        tft.drawRoundRect( 155, 172, 28, 16, 3, TFT_GREEN );
-        tft.drawString( "-", 169, 180, 2 );
-        if ( manualDstActive ) {
-            tft.fillRoundRect( 195, 172, 72, 16, 3, TFT_ORANGE );
-            tft.setTextColor( TFT_WHITE );
-        }
-        else {
-            tft.drawRoundRect( 195, 172, 72, 16, 3, getTextColor() );
-            tft.setTextColor( getTextColor() );
-        }
-        tft.drawString( manualDstActive ? "DST: ON" : "DST: OFF", 231, 180, 2 );
-        tft.setTextDatum( ML_DATUM );
-    }
-
-    tft.setTextDatum( MC_DATUM );
-    if ( regionAutoMode ) {
-        tft.drawRoundRect( 40, 205, 105, 30, 6, TFT_GREEN );
-        tft.drawString( "SYNC", 92, 220, 2 );
-    }
-    else {
-        tft.drawRoundRect( 40, 205, 105, 30, 6, TFT_GREEN );
-        tft.drawString( "EDIT", 92, 220, 2 );
-    }
-
-    tft.drawRoundRect( 155, 205, 105, 30, 6, TFT_RED );
-    tft.drawString( "Back", 207, 220, 2 );
+    button(action,regionAutoMode?"Sync location":"Choose location",true);
 }
-
-void drawCountrySelection() {
-    clearCanvas( getBgColor() );
-    tft.setTextColor( getTextColor() );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "SELECT COUNTRY", 160, 30, 4 );
-
-    tft.setTextDatum( ML_DATUM );
-
-    int itemsPerScreen = 5;
-    for ( int i = countryOffset; i < countryOffset + itemsPerScreen && i < COUNTRIES_COUNT; i++ ) {
-        int idx = i - countryOffset;
-        int yPos = 70 + idx * 30;
-        String txt = String( countries[ i ].name );
-        if ( txt.length() > 20 ) {
-            txt = txt.substring( 0, 17 ) + "...";
-        }
-        tft.drawString( txt, 15, yPos, 2 );
-        tft.drawFastHLine( 10, yPos + 20, 240, TFT_DARKGREY );
-    }
-
-    tft.setTextColor( TFT_BLUE );
-    tft.drawString( "Custom lookup", 15, 70 + 5 * 30, 2 );
-    tft.setTextColor( getTextColor() );
-
-    if ( countryOffset > 0 ) {
-        drawArrowUp( 265, 45, ( themeMode == THEME_BLUE ) ? yellowLight : TFT_BLUE );
-    }
-    if ( countryOffset + 5 < COUNTRIES_COUNT ) {
-        drawArrowDown( 265, 180, ( themeMode == THEME_BLUE ) ? yellowLight : TFT_BLUE );
-    }
-    drawArrowBack( 265, 110, TFT_RED );
-}
-
-void drawCitySelection() {
-    clearCanvas( getBgColor() );
-    tft.setTextColor( getTextColor() );
-    tft.setTextDatum( MC_DATUM );
+void clearSyncOverlay(){drawRegionalScreen();}
+static void locationList(bool cities){
+    using namespace SettingsUI;
     const CityPage page=cityPage(selectedCountry);
-    const int cityCount=page.count;
-    if(cityOffset<0 || cityOffset>=cityCount) cityOffset=0;
-    String heading=selectedCountry;
-    if(selectedCountry=="Ukraine" && !page.regions) heading=uaRegions[uaRegion].name;
-    heading+="   "; heading+=String(cityOffset/5+1); heading+="/"; heading+=String((cityCount+4)/5);
-    tft.setFreeFont(nullptr);
-    tft.drawString(heading,160,13,2);
-    tft.drawString(page.regions?"SELECT REGION":"SELECT CITY",160,36,4);
-
-    tft.setTextDatum( ML_DATUM );
-
-    int itemsPerScreen = 5;
-    for ( int i = cityOffset; i < cityOffset + itemsPerScreen && i < cityCount; i++ ) {
-        int idx = i - cityOffset;
-        int yPos = 70 + idx * 30;
-        String txt = page.label(i);
-        tft.drawString(txt,15,yPos,tft.textWidth(txt,2)>230 ? 1 : 2);
-        tft.drawFastHLine( 10, yPos + 20, 240, TFT_DARKGREY );
+    int total=cities?page.count:COUNTRIES_COUNT;
+    if(cities && (cityOffset<0 || cityOffset>=total))cityOffset=0;
+    int first=cities?cityOffset:countryOffset;
+    clearCanvas(base());tft.setFreeFont(nullptr);tft.setTextSize(1);tft.setTextDatum(MC_DATUM);
+    String title=cities?(page.regions?"Region":"City"):"Country";
+    if(cities)title+=String("  /  ")+(selectedCountry=="Ukraine"&&!page.regions?String(uaRegions[uaRegion].name):selectedCountry);
+    text(title,129,26,ink(),base(),2,240);
+    text(String(first+1)+"/"+String(total),286,24,accent(),base());
+    for(int i=0;i<5&&first+i<total;i++){
+        String s=cities?page.label(first+i):String(countries[first+i].name);
+        button({6,57+30*i,246,27},s);
     }
-
-    tft.drawString( "Custom lookup", 15, 70 + 5 * 30, 2 );
-
-    if ( cityOffset > 0 ) {
-        drawArrowUp( 265, 45, TFT_BLUE );
-    }
-    if ( cityOffset + 5 < cityCount ) {
-        drawArrowDown( 265, 180, TFT_BLUE );
-    }
-    drawArrowBack( 265, 110, TFT_RED );
+    button({6,207,246,29},"Custom lookup",true);
+    if(first)button({260,46,55,49},"Up");
+    button({260,111,55,49},"Back");
+    if(first+5<total)button({260,181,55,49},"Down");
 }
-
-void drawLocationConfirm() {
-    clearCanvas( getBgColor() );
-    tft.setTextColor( getTextColor() );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "CONFIRM LOCATION", 160, 30, 4 );
-
-    tft.setTextDatum( ML_DATUM );
-    tft.drawString( "City", 40, 80, 2 );
-    tft.setTextColor( TFT_SKYBLUE );
-    tft.drawString( selectedCity, 40, 100, 2 );
-    tft.setTextColor( getTextColor() );
-    tft.drawString( "Country", 40, 130, 2 );
-    tft.setTextColor( TFT_SKYBLUE );
-    tft.drawString( selectedCountry, 40, 150, 2 );
-    tft.setTextColor( getTextColor() );
-    tft.drawString( "Timezone", 40, 172, 2 );
-    tft.setTextColor( TFT_SKYBLUE );
-    tft.drawString( selectedTimezone, 40, 191, 2 );
-
-    tft.setTextDatum( MC_DATUM );
-    tft.drawRoundRect( 40, 205, 105, 30, 6, TFT_GREEN );
-    tft.drawString( "SAVE", 92, 220, 2 );
-    tft.drawRoundRect( 155, 205, 105, 30, 6, TFT_RED );
-    tft.drawString( "Back", 207, 220, 2 );
+void drawCountrySelection(){locationList(false);}
+void drawCitySelection(){locationList(true);}
+void drawLocationConfirm(){
+    using namespace SettingsUI;
+    header("Location");
+    row(50,"City",selectedCity);
+    row(97,"Country",selectedCountry);
+    row(144,"Time zone",selectedTimezone);
+    button(action,"Save location",true);
 }
 
 void drawCustomCityInput() {
@@ -1056,380 +725,39 @@ void drawCustomCityInput() {
     tft.setTextColor( isWhiteTheme ? TFT_BLACK : TFT_WHITE ); // Reset colour
 }
 
-void drawFirmwareScreen() {
-    clearCanvas( getBgColor() );
-
-    if ( themeMode == THEME_BLUE ) {
-        fillGradientVertical( 0, 0, 320, 240, blueDark, blueLight );
-    }
-    else if ( themeMode == THEME_YELLOW ) {
-        fillGradientVertical( 0, 0, 320, 240, yellowDark, yellowLight );
-    }
-
-    // Nadpis
-    tft.setTextColor( getTextColor() );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "FIRMWARE", 160, 30, 4 );
-
-    // Set datum for left column
-    tft.setTextDatum( ML_DATUM );
-
-    int yPos = 60;
-
-    // Current version
-    tft.setTextColor( getTextColor() );
-    tft.drawString( "Current version:", 10, yPos, 2 );
-    tft.setTextColor( TFT_GREEN );
-    tft.drawString( String( FIRMWARE_VERSION ), 160, yPos, 2 );
-
-    yPos += 25;
-
-    // Available version
-    tft.setTextColor( getTextColor() );
-    tft.drawString( "Available:", 10, yPos, 2 );
-    if ( availableVersion == "" || !updateAvailable ) {
-        tft.setTextColor( TFT_DARKGREY );
-        tft.drawString( "-", 160, yPos, 2 );
-    }
-    else {
-        tft.setTextColor( TFT_ORANGE );
-        tft.drawString( availableVersion, 160, yPos, 2 );
-    }
-
-    yPos += 35;
-
-    // Install mode nadpis
-    tft.setTextColor( getTextColor() );
-    tft.drawString( "Install mode:", 10, yPos, 2 );
-
-    yPos += 25;  // yPos is now 145
-
-    // Radio buttons for install mode (Auto and By user only)
-    const char *modes[ 2 ] = {"Auto", "By user"};
-    for ( int i = 0; i < 2; i++ ) {
-        int btnY = yPos + ( i * 25 ); // 145, 170
-
-        // Radio button - circle centred on btnY
-        tft.drawCircle( 20, btnY, 6, getTextColor() );
-        if ( otaInstallMode == i ) {
-            tft.fillCircle( 20, btnY, 4, TFT_GREEN );
+extern const char *VERSION_CHECK_URL;
+void drawFirmwareScreen(){
+    using namespace SettingsUI;
+    header("Firmware");
+    row(47,"Installed",FIRMWARE_VERSION);
+    row(91,"Available",updateAvailable?availableVersion:String(*VERSION_CHECK_URL?"No update":"OTA disabled"));
+    text("Install mode",160,138,ink(),base());
+    button(installMode(0),"Automatic",otaInstallMode==0);
+    button(installMode(1),"Manual",otaInstallMode==1);
+    button(action,updateAvailable?"Install update":*VERSION_CHECK_URL?"Check now":"OTA disabled",updateAvailable||*VERSION_CHECK_URL);
+}
+void drawGraphicsScreen(){
+    using namespace SettingsUI;
+    header("Graphics");
+    const char *names[]={"Dark","Light","Blue","Gold","Invert"};
+    for(int i=0;i<5;i++)button(theme(i),names[i],i==4?invertColors:themeMode==i);
+    text("Brightness",49,98,ink(),base());
+    int width=brightness*160/255;
+    tft.fillRoundRect(100,95,160,6,3,panelColor());
+    if(width)tft.fillRect(100,96,width,4,accent());
+    tft.fillCircle(100+width,98,7,accent());
+    text(String(brightness*100/255)+"%",291,98,ink(),base());
+    button(toggle(0),isDigitalClock?"Digital":"Analog");
+    button(toggle(1),displayFlipped?"Flipped":"Normal");
+    button(toggle(2),autoDimEnabled?"Dim on":"Dim off",autoDimEnabled);
+    if(autoDimEnabled){
+        String labels[]={String("Start  ")+String(autoDimStart)+"h",String("End  ")+String(autoDimEnd)+"h",String("Level  ")+String(autoDimLevel)+"%"};
+        for(int i=0;i<3;i++){
+            text(labels[i],56+104*i,174,accent(),base());
+            button(adjust(i,1),"-");
+            button(adjust(i,0),"+");
         }
-
-        // Text - correctly aligned with circle
-        // ML_DATUM = Middle Left, so y is vertical centre of text
-        // Circle is centred on btnY, text also centred on btnY
-        tft.setTextColor( getTextColor() );
-        tft.drawString( modes[ i ], 35, btnY, 2 );
-    }
-
-    // Reset text datum to centred for buttons
-    tft.setTextDatum( MC_DATUM );
-
-    // Check Now / Install button
-    int btnY = 190;
-    if ( updateAvailable ) {
-        tft.fillRoundRect( 10, btnY, 140, 30, 5, TFT_GREEN );
-        tft.setTextColor( TFT_BLACK );
-        tft.drawString( "INSTALL", 80, btnY + 15, 2 );
-    }
-    else {
-        tft.fillRoundRect( 10, btnY, 140, 30, 5, TFT_BLUE );
-        tft.setTextColor( TFT_WHITE );
-        tft.drawString( "CHECK NOW", 80, btnY + 15, 2 );
-    }
-
-    // Back button (same style as other menus)
-    tft.drawRoundRect( 230, 125, 50, 50, 4, TFT_RED );
-    drawArrowBack( 230, 125, TFT_RED );
-}
-
-void drawGraphicsScreen() {
-    clearCanvas( getBgColor() );
-    tft.setTextColor( getTextColor() );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "GRAPHICS", 160, 30, 4 );
-
-    // === THEMES ===
-    tft.drawString( "Themes", 135, 50, 2 );
-
-    // BLACK Theme
-    tft.drawRoundRect( 20, 65, 50, 30, 4, TFT_BLACK );
-    tft.drawRoundRect( 19, 64, 52, 32, 4, TFT_BLACK );
-    tft.fillRoundRect( 21, 66, 48, 28, 3, themeMode == THEME_DARK ? TFT_WHITE : TFT_DARKGREY );
-    tft.setTextColor( TFT_BLACK );
-    tft.drawString( "BLK", 45, 78, 1 );
-    tft.setTextColor( getTextColor() );
-
-    // WHITE Theme
-    tft.drawRoundRect( 80, 65, 50, 30, 4, TFT_WHITE );
-    tft.drawRoundRect( 79, 64, 52, 32, 4, TFT_WHITE );
-    tft.fillRoundRect( 81, 66, 48, 28, 3, themeMode == THEME_WHITE ? TFT_WHITE : TFT_DARKGREY );
-    tft.setTextColor( TFT_BLACK );
-    tft.drawString( "WHT", 105, 78, 1 );
-    tft.setTextColor( getTextColor() );
-
-    // BLUE Theme
-    tft.drawRoundRect( 140, 65, 50, 30, 4, 0x0010 );
-    tft.drawRoundRect( 139, 64, 52, 32, 4, 0x0010 );
-    tft.fillRoundRect( 141, 66, 48, 28, 3, themeMode == THEME_BLUE ? 0x07FF : TFT_DARKGREY );
-    tft.setTextColor( 0x0010 );
-    tft.drawString( "BLU", 165, 78, 1 );
-    tft.setTextColor( getTextColor() );
-
-    // YELLOW Theme
-    tft.drawRoundRect( 200, 65, 50, 30, 4, 0xCC00 );
-    tft.drawRoundRect( 199, 64, 52, 32, 4, 0xCC00 );
-    tft.fillRoundRect( 201, 66, 48, 28, 3, themeMode == THEME_YELLOW ? 0xFFE0 : TFT_DARKGREY );
-    tft.setTextColor( TFT_BLACK );
-    tft.drawString( "YEL", 225, 78, 1 );
-    tft.setTextColor( getTextColor() );
-
-    // === INVERT BUTTON ===
-    tft.setTextColor( getTextColor() );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "Colours", 285, 50, 2 );
-
-    // Invert button - same style as themes
-    uint16_t invertBorderColor = invertColors ? TFT_GREEN : TFT_DARKGREY;
-    uint16_t invertFillColor = invertColors ? TFT_GREEN : TFT_DARKGREY;
-
-    tft.drawRoundRect( 260, 65, 50, 30, 4, invertBorderColor );
-    tft.drawRoundRect( 259, 64, 52, 32, 4, invertBorderColor );
-    tft.fillRoundRect( 261, 66, 48, 28, 3, invertFillColor );
-    tft.setTextColor( TFT_BLACK );
-    tft.drawString( "INV", 285, 78, 1 );
-    tft.setTextColor( getTextColor() );
-
-    // === DISPLAY BRIGHTNESS SLIDER (compact) ===
-    tft.setTextDatum( ML_DATUM );
-    tft.setTextColor( getTextColor() );
-    tft.drawString( "Brightness", 10, 108, 2 );
-
-    int sliderX = 10;
-    int sliderY = 125;
-    int sliderWidth = 130;
-    int sliderHeight = 12;
-
-    // Slider border
-    tft.drawRect( sliderX, sliderY, sliderWidth, sliderHeight, getTextColor() );
-
-    // Fill based on current brightness
-    int fillWidth = map( brightness, 0, 255, 0, sliderWidth - 2 );
-    tft.fillRect( sliderX + 1, sliderY + 1, fillWidth, sliderHeight - 2, TFT_SKYBLUE );
-
-    // Percentage - placed immediately after compact slider
-    int brightnessPercent = map( brightness, 0, 255, 0, 100 );
-    tft.setTextDatum( ML_DATUM );
-    tft.drawString( String( brightnessPercent ) + "%", sliderX + sliderWidth + 5, sliderY + 1, 1 );
-
-    // === ANALOG / DIGITAL TOGGLE (to the right of brightness) ===
-    int swX = 200;
-    int swY = 115;
-    int swW = 110;
-    int swH = 28;
-
-    // Active element colour
-    uint16_t activeColor = TFT_GREEN;
-    if ( themeMode == THEME_BLUE ) {
-        activeColor = blueLight;
-    }
-    if ( themeMode == THEME_YELLOW ) {
-        activeColor = yellowDark;
-    }
-
-    tft.drawRect( swX, swY, swW, swH, getTextColor() );
-
-    if ( !isDigitalClock ) {
-        // State: ANALOG (active left)
-        tft.fillRect( swX + 2, swY + 2, ( swW / 2 ) - 2, swH - 4, activeColor );
-        tft.setTextDatum( MC_DATUM );
-        tft.setTextColor( TFT_WHITE );
-        tft.drawString( "ANA", swX + ( swW / 4 ), swY + ( swH / 2 ), 2 );
-        tft.setTextColor( getTextColor() );
-        tft.drawString( "DIGI", swX + ( 3 * swW / 4 ), swY + ( swH / 2 ), 2 );
-    }
-    else {
-        // State: DIGITAL (active right)
-        tft.fillRect( swX + ( swW / 2 ), swY + 2, ( swW / 2 ) - 2, swH - 4, activeColor );
-        tft.setTextDatum( MC_DATUM );
-        tft.setTextColor( getTextColor() );
-        tft.drawString( "ANA", swX + ( swW / 4 ), swY + ( swH / 2 ), 2 );
-        tft.setTextColor( TFT_WHITE );
-        tft.drawString( "DIGI", swX + ( 3 * swW / 4 ), swY + ( swH / 2 ), 2 );
-    }
-
-    // === ROTATE 180° TOGGLE ===
-    int rotX = 200;
-    int rotY = 148;
-    int rotW = 110;
-    int rotH = 22;
-
-    tft.drawRect( rotX, rotY, rotW, rotH, getTextColor() );
-    if ( !displayFlipped ) {
-        tft.fillRect( rotX + 2, rotY + 2, ( rotW / 2 ) - 2, rotH - 4, activeColor );
-        tft.setTextDatum( MC_DATUM );
-        tft.setTextColor( TFT_WHITE );
-        tft.drawString( "NRM", rotX + ( rotW / 4 ), rotY + ( rotH / 2 ), 1 );
-        tft.setTextColor( getTextColor() );
-        tft.drawString( "FLP", rotX + ( 3 * rotW / 4 ), rotY + ( rotH / 2 ), 1 );
-    }
-    else {
-        tft.fillRect( rotX + ( rotW / 2 ), rotY + 2, ( rotW / 2 ) - 2, rotH - 4, activeColor );
-        tft.setTextDatum( MC_DATUM );
-        tft.setTextColor( getTextColor() );
-        tft.drawString( "NRM", rotX + ( rotW / 4 ), rotY + ( rotH / 2 ), 1 );
-        tft.setTextColor( TFT_WHITE );
-        tft.drawString( "FLP", rotX + ( 3 * rotW / 4 ), rotY + ( rotH / 2 ), 1 );
-    }
-
-    // === AUTO DIM SETTINGS ===
-    tft.setTextDatum( ML_DATUM );
-    tft.setTextColor( getTextColor() );
-    tft.drawString( "Auto Dim", 10, 155, 2 );
-
-    // ON/OFF BUTTONS
-    int onX = 10;
-    int onY = 175;
-    int offX = 10;
-    int offY = 195;
-    int btnWidth = 28;
-    int btnHeight = 16;
-    if ( autoDimEnabled ) {
-        tft.fillRoundRect( onX, onY, btnWidth, btnHeight, 3, TFT_GREEN );
-        tft.setTextColor( TFT_WHITE );
-        tft.setTextDatum( MC_DATUM );
-        tft.drawString( "ON", onX + btnWidth / 2, onY + btnHeight / 2, 1 );
-        tft.fillRoundRect( offX, offY, btnWidth, btnHeight, 3, TFT_BLUE );
-        tft.setTextColor( TFT_WHITE );
-        tft.drawString( "OFF", offX + btnWidth / 2, offY + btnHeight / 2, 1 );
-    }
-    else {
-        tft.fillRoundRect( onX, onY, btnWidth, btnHeight, 3, TFT_BLUE );
-        tft.setTextColor( TFT_WHITE );
-        tft.setTextDatum( MC_DATUM );
-        tft.drawString( "ON", onX + btnWidth / 2, onY + btnHeight / 2, 1 );
-        tft.fillRoundRect( offX, offY, btnWidth, btnHeight, 3, TFT_GREEN );
-        tft.setTextColor( TFT_WHITE );
-        tft.drawString( "OFF", offX + btnWidth / 2, offY + btnHeight / 2, 1 );
-    }
-
-    // SETTINGS TO THE RIGHT OF ON/OFF
-    if ( autoDimEnabled ) {
-        tft.setTextColor( getTextColor() );
-        tft.setTextDatum( ML_DATUM );
-
-        int startX = 50;
-        int startY = onY + 3;
-        int lineHeight = 16;
-        // === START TIME ===
-        tft.drawString( "Start", startX, startY, 1 );
-        int startTimeX = startX + 50;
-        tft.drawString( String( autoDimStart ) + "h", startTimeX, startY, 1 );
-        int startPlusX = startTimeX + 50;
-        int startPlusY = startY - 6;
-        int btnW = 16;
-        int btnH = 12;
-
-        // Helper lambda: draw a +/- symbol centred in a rect using lines (font-metric-independent)
-        auto drawPlusBtn = [ & ]( int rx, int ry ) {
-            tft.drawRoundRect( rx, ry, btnW, btnH, 2, TFT_GREEN );
-            int cx = rx + btnW / 2,  cy = ry + btnH / 2;
-            tft.drawFastHLine( cx - 3, cy,     7, TFT_GREEN );
-            tft.drawFastVLine( cx,     cy - 3, 7, TFT_GREEN );
-        };
-        auto drawMinusBtn = [ & ]( int rx, int ry ) {
-            tft.drawRoundRect( rx, ry, btnW, btnH, 2, TFT_GREEN );
-            int cx = rx + btnW / 2,  cy = ry + btnH / 2;
-            tft.drawFastHLine( cx - 3, cy, 7, TFT_GREEN );
-        };
-
-        drawPlusBtn( startPlusX, startPlusY );
-        int startMinusX = startPlusX + btnW + 10;
-        int startMinusY = startPlusY;
-        drawMinusBtn( startMinusX, startMinusY );
-        tft.setTextColor( getTextColor() );
-
-        // === END TIME ===
-        int endY = startY + lineHeight;
-        tft.setTextDatum( ML_DATUM );
-        tft.drawString( "End", startX, endY, 1 );
-        int endTimeX = startX + 50;
-        tft.drawString( String( autoDimEnd ) + "h", endTimeX, endY, 1 );
-        int endPlusX = endTimeX + 50;
-        int endPlusY = endY - 6;
-        drawPlusBtn( endPlusX, endPlusY );
-        int endMinusX = endPlusX + btnW + 10;
-        int endMinusY = endPlusY;
-        drawMinusBtn( endMinusX, endMinusY );
-        tft.setTextColor( getTextColor() );
-
-        // === LEVEL - PROCENTA ===
-        int levelY = endY + lineHeight;
-        tft.setTextDatum( ML_DATUM );
-        tft.drawString( "Level", startX, levelY, 1 );
-        int levelTimeX = startX + 50;
-        tft.drawString( String( autoDimLevel ) + "%", levelTimeX, levelY, 1 );
-        int levelPlusX = levelTimeX + 50;
-        int levelPlusY = levelY - 6;
-        drawPlusBtn( levelPlusX, levelPlusY );
-        int levelMinusX = levelPlusX + btnW + 10;
-        int levelMinusY = levelPlusY;
-        drawMinusBtn( levelMinusX, levelMinusY );
-        tft.setTextColor( getTextColor() );
-    }
-
-    // === BACK BUTTON ===
-    int backX = 252;
-    int backY = 182;
-    int backSize = 56;
-    tft.drawRoundRect( backX, backY, backSize, backSize, 3, TFT_RED );
-    tft.drawRoundRect( backX + 1, backY + 1, backSize - 2, backSize - 2, 2, TFT_RED );
-    tft.setTextColor( TFT_RED );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "<", backX + backSize / 2, backY + backSize / 2, 4 );
-}
-
-// ---------------------------------------------------------------------------
-// Targeted partial redraws for the Graphics screen
-// ---------------------------------------------------------------------------
-
-// Repaint only the autoDimLevel value text — no fillScreen flash.
-void redrawAutoDimLevel() {
-    const int levelTimeX = 100;  // startX(50) + 50
-    const int levelY     = 210;  // onY(175) + 3 + 2*lineHeight(16)
-    uint16_t bg = getBgColor();
-    // Erase the old value (max "100%" at font 1 fits in ~30 x 10 px)
-    tft.fillRect( levelTimeX, levelY - 6, 35, 12, bg );
-    tft.setTextDatum( ML_DATUM );
-    tft.setTextColor( getTextColor() );
-    tft.drawString( String( autoDimLevel ) + "%", levelTimeX, levelY, 1 );
-}
-
-// Partial repaint: only the slider fill and percentage label — no fillScreen flash.
-void redrawBrightnessSlider() {
-    const int sliderX      = 10;
-    const int sliderY      = 125;
-    const int sliderWidth  = 130;
-    const int sliderHeight = 12;
-
-    int fillWidth = map( brightness, 0, 255, 0, sliderWidth - 2 );
-    // Filled portion
-    if ( fillWidth > 0 ) {
-        tft.fillRect( sliderX + 1, sliderY + 1, fillWidth, sliderHeight - 2, TFT_SKYBLUE );
-    }
-    // Empty portion (erase without touching the border)
-    int emptyX = sliderX + 1 + fillWidth;
-    int emptyW = sliderWidth - 2 - fillWidth;
-    if ( emptyW > 0 ) {
-        tft.fillRect( emptyX, sliderY + 1, emptyW, sliderHeight - 2, getBgColor() );
-    }
-    // Percentage label — draw with explicit background so the glyph cell self-clears (no artifact)
-    int labelX = sliderX + sliderWidth + 5;
-    int brightnessPercent = map( brightness, 0, 255, 0, 100 );
-    tft.setTextDatum( ML_DATUM );
-    tft.setTextColor( getTextColor(), getBgColor() );
-    tft.drawString( String( brightnessPercent ) + "%  ", labelX, sliderY + 1, 1 );
-    tft.setTextColor( getTextColor() );  // restore no-bg mode for other callers
+    }else text("Tap Dim off to set a night schedule",160,195,ink(),base());
 }
 
 namespace WifiUI {

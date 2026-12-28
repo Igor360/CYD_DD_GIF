@@ -8,7 +8,7 @@ A "desk ornament" using the infamous Cheap Yellow Display to show time, date, mo
 
 ## Supported display
 
-Version **3.0.7** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
+Version **3.0.8** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
 
 The project uses TFT_eSPI with `ST7789_DRIVER`, RGB color order and a 20 MHz HSPI display clock. The native panel size is 240 × 320 pixels. The firmware rotates it to **320 × 240 landscape**. Keep the native width and height in [include/User_Setup.h](include/User_Setup.h). PlatformIO loads this file for both the firmware and TFT_eSPI.
 
@@ -67,17 +67,17 @@ When connected, the green dot at the top right of the display will be shown as c
 
 ## On-screen tap guide
 
-Tap the dashboard gear, then tap **?** in the upper-right corner of Settings. Tap any box on the miniature dashboard to see what that area does. The guide does not trigger the actual action. Use **Next** and **Previous** to explore the clock views, weather, calendar, to-dos, events and web controls. **Close** returns to Settings at the same scroll position. The guide also closes after three minutes of inactivity.
+Tap the dashboard gear, then tap **? Guide** in the upper-right corner of Settings. Tap any box on the miniature dashboard to see what that area does. The guide does not trigger the actual action. Use **Next** and **Previous** to explore the clock views, weather, calendar, to-dos, events and web controls. **Close** returns to Settings at the same scroll position. The guide also closes after three minutes of inactivity.
 
 ## Touch controls
 
 The XPT2046 is polled every 5 ms in a background task. Short taps can be captured during display refreshes. The input filter waits for two nearby readings and ignores brief pressure drops. Lift your finger between taps. On the to-do list, swipe vertically to scroll or tap and release to select an item.
 
-If touches consistently land beside the intended control, open Settings, scroll down and choose Calibrate. Use a resistive stylus or fingernail on the center of each target. Calibration is saved separately for each screen orientation.
+If touches consistently land beside the intended control, open **Settings** and tap **Calibrate**. Use a resistive stylus or fingernail on the center of each target. Calibration is saved separately for each screen orientation.
 
 ## Options
 
-Tapping the gear icon at the bottom right will take you to a set of menus for setting various options. They are pretty self explanatory so explore away.
+Tap the gear to open all six settings tiles. Choose **Weather** for units, coordinates and the web access code. Open **Regional** to select a city or sync your location. Under **Graphics**, tap the brightness bar to adjust it or turn on dimming to set the start hour, end hour and night brightness.
 
 All settings are retained across power up and restarts of the device.
 
@@ -112,6 +112,10 @@ It has been completely refactored for maintainability and ease of feature additi
 ---
 
 # Release Notes
+
+## v3.0.8
+
+The new Settings screen fits six tiles on one page. Weather, Regional, Graphics and Firmware now use larger controls and a consistent Back button.
 
 ## v3.0.7
 
