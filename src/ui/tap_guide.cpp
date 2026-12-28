@@ -31,7 +31,7 @@ const Page pages[]={
         {"Back","Leave the Moon page"}}},
     {"Weather",{
         {"Temperature","Open the weekly forecast"},
-        {"Graph tabs","Temp, humidity, rain, wind"},
+        {"List","View six hours per page"},
         {"Now","Open current conditions"},
         {"Details","See wind, humidity and more"}}},
     {"Calendar",{

@@ -352,4 +352,8 @@ On the digital dashboard, today's events rotate above the time, below the Wi-Fi 
 
 The dashboard temperature and the **Now** line at the bottom of the week screen show the same current reading. Tap **Now** to open current conditions, then **Week** to return or **Graph** to inspect the hourly forecast. The first dated row summarizes the whole day, including its forecast low and high. Its weather icon may differ from current conditions. The dashboard's compact forecast uses the next two dates from that same weekly list. Tap the wind or humidity area to switch between the animation and compact forecast.
  
+Tap **List** below the hourly graph or on the **Now** screen to compare six hours at a time. **Earlier** and **Later** move by six hours. Tap a row for details, then **List** to return. **Graph** opens the chart at the selected hour. Dashes indicate missing readings.
+ 
+![Hourly forecast example](doc/images/hourly-list.png)
+
 Tap either forecast date on the main clock to open its hourly graph. Tap **Temp**, **Humidity**, **Precip.** or **Wind** to change the chart. Tap a point to see all four readings for that hour. The Wind chart shows hourly speed in km/h or mph and the highest forecast speed with its first occurrence. On the temperature, humidity and wind charts, the bars show the hourly chance of precipitation on the right-hand 0–100% scale. Tap **Precip. bars** to hide or restore them. The line uses the left scale. Tap **Details** for more conditions. Tap **Moon Phase** below the two dates to see today’s Moon and the next six days. The phase, illumination and lunar age are offline estimates for the displayed date using a mean lunar cycle. Tap **Back** to return to the clock.
