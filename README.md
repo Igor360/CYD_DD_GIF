@@ -8,7 +8,7 @@ A "desk ornament" using the infamous Cheap Yellow Display to show time, date, mo
 
 ## Supported display
 
-Version **3.0.11** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
+Version **3.0.12** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
 
 The project uses TFT_eSPI with `ST7789_DRIVER`, RGB color order and a 20 MHz HSPI display clock. The native panel size is 240 × 320 pixels. The firmware rotates it to **320 × 240 landscape**. Keep the native width and height in [include/User_Setup.h](include/User_Setup.h). PlatformIO loads this file for both the firmware and TFT_eSPI.
 
@@ -124,6 +124,10 @@ Use the three icons above the dashboard clock or open their tiles in Settings. A
 - **Stopwatch** keeps running when you tap **Split**. **History** shows the latest 20 cumulative readings, newest first, four per page. Use **Newer** and **Older** to browse. Reset and restart preserve saved splits. To delete them, tap **Clear all** and then **Confirm?**.
 
 The timer and stopwatch run across screen changes and reset on reboot. Alerts wake the display and remain visible until you tap **Dismiss**. They are visual by default. For an attached passive buzzer, define `CLOCK_BUZZER_PIN` with the connected GPIO in PlatformIO build flags. The clock checks alerts in its main loop, so blocking network calls can delay them.
+
+## v3.0.12
+
+Animated alarm, timer and stopwatch faces, calendar tap shortcuts, hourly weather icons and day navigation in the forecast list.
 
 ## v3.0.11
 
@@ -414,6 +418,12 @@ Tap the current temperature or weather icon in the upper left of the dashboard. 
 
 The data comes from [Open-Meteo](https://open-meteo.com/) during the normal weather refresh. Missing values appear as gaps or dashes. The clock keeps the current weather and daily summary if it cannot allocate enough memory to parse the hourly data.
 
+### Finding snow and other conditions
+
+The dashboard and **Now** use the current reading. **Daily** describes the whole day. Opening a dated row selects the first hour matching its condition, starting with the current forecast hour today and checking earlier hours last. **Day only** means no available hourly reading matches the daily category. If the hourly forecast is missing, the clock leaves gaps.
+
+Tap **Icons** beside Wind for all 24 hours in local time. Tap a tile for details and **Icons** to return. Tap a metric to restore the graph.
+
 ### Illustrated hourly conditions
 
 Tap the current temperature, choose a day and tap the graph to select an hour. The icon next to the time shows the expected conditions at that hour. Tap Details to see the larger illustration, condition description, temperature, feels-like temperature, precipitation chance, humidity, wind speed and local sunrise and sunset. Use the hour controls to move across midnight or Graph to return. Temperatures and wind speeds follow your weather settings.
@@ -432,7 +442,7 @@ The dashboard temperature and the **Now** line at the bottom of the week screen 
  
 When you open a forecast from a watch face, **Week → Back** returns to that face. The inactivity timeout returns there too.
 
-Tap **List** below the hourly graph or on the **Now** screen to compare six hours at a time. **Feels** shows the hourly apparent temperature in the same unit as **Temp**. The **Now** row shows the current feels-like temperature. **Earlier** and **Later** move by six hours. Tap a row for details, then **List** to return. **Graph** opens the chart at the selected hour. Dashes indicate missing readings.
+Tap **List** below the hourly graph or on the **Now** screen to compare six hours at a time. **Feels** shows the hourly apparent temperature in the same unit as **Temp**. The **Now** row shows the current feels-like temperature. **Prev day** and **Next day** at the top keep the same hour on another day. **Earlier** and **Later** move by six hours. Tap a row for details, then **List** to return. **Graph** opens the chart at the selected hour. Dashes indicate missing readings.
  
 ![Hourly forecast example](doc/images/hourly-list.png)
 

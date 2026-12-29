@@ -19,13 +19,13 @@ int main(){
                 assert(tz=="Europe/Kyiv" && g==7200 && d==3600);
                 float lat=0,lon=0;
                 assert(uaCoordinates(city,lat,lon));
-                if(city=="Makariv"){
+                if(city=="Bucha"){
                     assert(String(uaRegions[i].name)=="Kyiv Oblast");
                     assert(lat==50.45735f && lon==29.81455f);
                 }
                 assert(lat>44 && lat<53 && lon>22 && lon<41);
             }
     }
-    assert(seen.size()==466 && seen.count("Makariv") && seen.count("Kyiv") && seen.count("Sevastopol"));
+    assert(seen.size()==466 && seen.count("Bucha") && seen.count("Kyiv") && seen.count("Sevastopol"));
     assert(cityPage("Poland").count==10 && cityPage("United States").count==15);
 }

@@ -1,7 +1,7 @@
 {
-  "version": "3.0.11",
+  "version": "3.0.12",
   "download_url": "",
-  "changelog": "Centered green header clocks and persistent web alarm sound selection with browser preview.",
+  "changelog": "Animated alarm, timer and stopwatch faces, calendar tap shortcuts, hourly weather icons and day navigation in the forecast list.",
   "min_version": "2.0.0",
   "force_update": false
 }
