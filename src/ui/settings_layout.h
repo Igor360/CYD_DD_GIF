@@ -7,7 +7,9 @@ struct Box {
 constexpr Box back{6,5,68,34},help{246,5,68,34};
 constexpr Box grid(int i){return {5+105*(i%3),42+49*(i/3),100,46};}
 constexpr Box faces=grid(0),world=grid(1);
-constexpr Box tile(int i){return grid(i+5);}
+constexpr Box forecast=grid(7);
+// Keep the six configuration action IDs stable around the forecast shortcut.
+constexpr Box tile(int i){return grid(i<2?i+5:i+6);}
 constexpr Box tool(int i){return grid(i+2);}
 constexpr Box faceTile(int i){return {6+157*(i%2),46+48*(i/2),151,43};}
 constexpr Box unit(int i){return {6+(i/2)*104+(i%2)*51,89,48,33};}

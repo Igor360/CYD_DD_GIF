@@ -580,8 +580,9 @@ static void symbol(int id,int x,int y,uint16_t c){
 void drawSettingsScreen(){
     using namespace SettingsUI;
     header("Settings");
+    button(help,"Guide");
     const char *names[]={"Watch Faces","World Time","Alarm","Timer","Stopwatch",
-                         "Wi-Fi","Weather","Regional","Graphics","Firmware","Calibrate","Guide"};
+                         "Wi-Fi","Weather","Forecast","Regional","Graphics","Firmware","Calibrate"};
     for(int i=0;i<12;i++){
         auto b=grid(i);
         int x=b.x+50,y=b.y+15;
@@ -595,12 +596,17 @@ void drawSettingsScreen(){
         }else if(i==1)symbol(2,x,y,accent());
         else if(i<5)TimeTools::icon(i-2,x,y,accent());
         else if(i==7){
+            tft.fillCircle(x-3,y-4,6,ink());
+            tft.fillCircle(x+4,y-2,5,ink());
+            tft.fillRoundRect(x-12,y-3,24,7,3,ink());
+            for(int dx=-6;dx<=6;dx+=6){
+                tft.drawLine(x+dx+1,y+6,x+dx-1,y+10,accent());
+                tft.drawLine(x+dx+2,y+6,x+dx,y+10,accent());
+            }
+        }else if(i==8){
             tft.drawCircle(x,y-3,7,accent());tft.fillCircle(x,y-3,2,accent());
             tft.drawLine(x-6,y+1,x,y+10,accent());tft.drawLine(x+6,y+1,x,y+10,accent());
-        }else if(i==11){
-            tft.drawCircle(x,y,10,accent());
-            text("?",x,y,accent(),panelColor());
-        }else symbol(i-5,x,y,accent());
+        }else symbol(i<7?i-5:i-6,x,y,accent());
         text(names[i],x,b.y+36,ink(),panelColor(),2,96);
     }
 }

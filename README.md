@@ -67,7 +67,7 @@ The dashboard Wi-Fi icon shows signal strength with one to three lit arcs. A red
 
 ## On-screen tap guide
 
-Open **Settings → Guide** from the dashboard gear or by tapping the time on another face. Pick a topic or explore **Dashboard map** to see what each area does without triggering its action. Use **Previous** and **Next** to browse, **Topics** to return to the menu and **Close** to return to Settings.
+Open **Settings → Guide** (top right) from the dashboard gear or by tapping the time on another face. Pick a topic or explore **Dashboard map** to see what each area does without triggering its action. Use **Previous** and **Next** to browse, **Topics** to return to the menu and **Close** to return to Settings.
 
 ## Touch controls
 
@@ -413,6 +413,8 @@ The small flag in the Notes header previews the panel color order. Tap it if the
 Open Calendar → Notes and tap the text. The reader wraps words, splits long unbroken strings and supports English and Ukrainian. Use Next or Previous when shown. Done or Undo changes completion and Back returns to the same scroll position. The existing limit of 120 UTF-8 bytes still applies. Characters outside the embedded font or the stored emoji previews may appear as question marks.
 
 ### Seven-day weather
+
+Tap the cloud-and-rain **Forecast** tile between Weather and Regional in Settings for the seven-day outlook. Back from the weekly list returns to Settings. The **Weather** tile still opens configuration and the web access code.
 
 Tap the current temperature or weather icon in the upper left of the dashboard. Tap the lower weather statistics to switch between the compact forecast and animation. The week shows daily low and high temperatures and the highest hourly precipitation chance. Tap any day for a temperature line and blue precipitation probability bars. Tap the graph to inspect an hour in the forecast location's local time. Previous and Next change the day. Week returns to the list and Back returns to the clock.
 

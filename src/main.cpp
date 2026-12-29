@@ -442,6 +442,7 @@ void loop() {
     };
     auto exitForecast=[&](){
         currentState=forecastOrigin;
+        if(currentState==SETTINGS)drawSettingsScreen();
         lastSec=-1;
         forceClockRedraw=true;
     };
@@ -607,6 +608,8 @@ void loop() {
                 if(toolFromClock)showHome();
                 else {currentState=SETTINGS;drawSettingsScreen();}
             }
+        }else if(currentState==SETTINGS && Layout::forecast.hit(x,y)){
+            enterForecast(-1);
         }else if(currentState==SETTINGS && Layout::world.hit(x,y)){
             toolFromClock=false;
             currentState=WORLD_SETUP;
@@ -710,7 +713,7 @@ void loop() {
     // Resolve the timeout before deciding which face to redraw this frame.
     if(currentState!=CLOCK && currentState!=DATE_CLOCK && currentState!=SIMPLE_CLOCK &&
        millis()-lastTouchTime>SETTINGS_INACTIVITY_TIMEOUT){
-        if(currentState==WEEK_WEATHER)exitForecast();
+        if(currentState==WEEK_WEATHER && forecastOrigin!=SETTINGS)exitForecast();
         else {currentState=CLOCK;lastSec=-1;}
     }
     // Existing menus signal Home with CLOCK. Resolve the user's choice before drawing.
