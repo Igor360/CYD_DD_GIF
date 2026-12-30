@@ -8,6 +8,31 @@ static const char clockPage[] PROGMEM=R"CLOCK(<!doctype html>
 #rows{max-height:340px;overflow-y:auto;overscroll-behavior:contain}#notes{grid-column:1/-1}.actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:10px 0}.actions span{flex:1;min-width:60px;overflow-wrap:anywhere}.actions button{margin:0;width:auto;padding:8px;background:#263a52;color:white;min-height:40px}#saveNote{background:#6aeacc;color:#042a24}#rows button:last-child{color:#ffac97}#rows .actions{border-bottom:1px solid #334256;padding-bottom:10px}
 #agenda{grid-column:1/-1}.eventFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.eventFields input{min-width:0}#eventSave{background:#6aeacc;color:#042a24}#eventRows .actions{padding:10px 0;border-top:1px solid #334256}#eventRows button:last-child{color:#ffac97}
 .eventVisibility{display:flex;align-items:center;gap:10px;font-size:16px;min-height:44px;margin-top:6px}.eventVisibility input{width:22px;height:22px;min-height:0;margin:0;padding:0;accent-color:#6aeacc}
+:root{color-scheme:dark;--ink:#f6f5f4;--accent:#ff872b;--surface:#121315;--field:#222326;--green:#ffac66}
+body{background:#070708;color:var(--ink);font-family:system-ui,sans-serif}
+header{gap:14px}header svg,#location{color:var(--accent)}
+h1,h2{letter-spacing:-.025em;font-weight:600}h2{font-size:19px}
+label{color:#dedde0}small,p,#tools{color:#aaaab0}
+form{background:var(--surface);border:0;border-radius:22px;padding:clamp(16px,3vw,24px)}
+input,select,.preview{background:var(--field);border:1px solid transparent;border-radius:13px;color:var(--ink)}
+input::placeholder{color:#a6a6ab}
+button,.actions button,#eventSave,#saveNote,::file-selector-button{
+ position:relative;overflow:hidden;background:var(--accent);color:#20120f;border:1px solid transparent;
+ border-radius:13px;font-weight:600;transition:background-color .16s,border-color .16s,transform .16s}
+.actions button[type=button],#rows button,#eventRows button,::file-selector-button{background:var(--field);color:var(--ink)}
+#listen,#generateKey,#rows button:last-child,#eventRows button:last-child{background:transparent;border-color:var(--accent);color:var(--accent)}
+#rows .actions,#eventRows .actions{border:0;background:var(--field);border-radius:14px;padding:12px;margin-block:9px}
+#rows .actions button,#eventRows .actions button{background:#161719}
+#emoji button{background:var(--field);border-radius:12px}
+.eventVisibility input{accent-color:var(--accent)}
+output{color:var(--green)}output.error{color:#ff977f}
+@media(hover:hover){button:enabled:hover{filter:brightness(1.13)}select:hover,input:hover{border-color:#59595e}}
+:is(button,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button:active{transform:scale(.98)}
+button::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--px,50%) var(--py,50%),#ffffff24 0 34%,transparent 35%);opacity:0;transition:opacity .26s}
+button:active::after{opacity:1;transition:none}
+.preview.dragging{border-color:var(--accent);background:#2c2220}
+@media(prefers-reduced-motion:reduce){button,button::after{transition:none}button:active{transform:none}}
 </style></head><body><main>
 <header><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="18" cy="18" r="15"/><path d="M18 8v11l7 4"/></svg><h1>Clock control</h1><span id="tools">Local Wi-Fi</span></header>
 <form id="login"><h2>Connect to your clock</h2><p>On the clock, open Settings → Weather to find the code.</p>
@@ -333,5 +358,16 @@ submit(upload,async()=>{
   const msg=await api('/gif',clip,{'Content-Type':'application/octet-stream','X-Gif-Length':String(clip.length),'X-Gif-CRC':crc32(clip)});
   el('info').textContent='Saved '+clip.length.toLocaleString()+' bytes';say(upload,msg)
  }finally{file.disabled=false}
+});
+document.addEventListener('pointerdown',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const r=b.getBoundingClientRect();
+ b.style.setProperty('--px',(e.clientX-r.left)+'px');
+ b.style.setProperty('--py',(e.clientY-r.top)+'px');
+});
+document.querySelectorAll('input[type=file]').forEach(input=>{
+ const preview=input.closest('form').querySelector('.preview');
+ if(preview)for(const type of ['dragenter','dragleave','drop','change'])
+   input.addEventListener(type,()=>preview.classList.toggle('dragging',type==='dragenter'));
 });
 </script></body></html>)CLOCK";

@@ -3,8 +3,11 @@
 #define ST7789_DRIVER
 #define TFT_WIDTH 240
 #define TFT_HEIGHT 320
+// Initial ST7789 state. Graphics > Colors applies the saved panel profile.
+#ifndef TFT_RGB_ORDER
 #define TFT_RGB_ORDER TFT_RGB
-#define TFT_INVERSION_OFF
+#endif
+#define TFT_INVERSION_ON
 // Set to 0 to skip the boot border test.
 #define CYD_PANEL_TEST 0
 

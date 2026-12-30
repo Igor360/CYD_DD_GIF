@@ -8,10 +8,11 @@
 #include "new_year_clock.h"
 
 namespace FaceNavigation {
-constexpr int dashboard=-2, animation=-1;
+constexpr int lightDashboard=-3, dashboard=-2, animation=-1;
+constexpr bool isDashboard(int id){return id==dashboard || id==lightDashboard;}
 struct Face { int id; const char *name; };
 constexpr Face faces[]={
-    {dashboard,"Dashboard"}, {animation,"Animation"},
+    {dashboard,"Dashboard"}, {lightDashboard,"Light Dashboard"}, {animation,"Animation"},
     {WorldTime::face,"World Time"},
     {TimeTools::firstFace,"Alarm"},{TimeTools::firstFace+1,"Timer"},{TimeTools::firstFace+2,"Stopwatch"}, {0,"Clock & date"}, {ModernClock::planner,"Modern Planner"},
     {ModernClock::outlook,"Modern Outlook"}, {1,"Temp range"},
@@ -19,7 +20,7 @@ constexpr Face faces[]={
     {MatrixClock::face,"Matrix"}, {CalendarClock::matrixFace,"Matrix Calendar"},
     {MatrixClock::forecastFace,"Matrix Forecast"}, {MatrixClock::combinedFace,"Matrix Planner"},
     {CalendarClock::face,"Calendar"}, {CalendarClock::weatherFace,"Weather Calendar"},
-    {NewYearClock::face,"New Year"}, {ChristmasClock::face,"Christmas"}
+    {NewYearClock::face,"New Year"}, {ChristmasClock::face,"Christmas"}, {NewYearClock::lightFace,"New Year Light"}
 };
 constexpr int count=sizeof(faces)/sizeof(faces[0]), perPage=8;
 constexpr int pages=(count+perPage-1)/perPage;
@@ -40,7 +41,7 @@ inline bool calendarHit(int id,int x,int y,bool banner){
             id==CalendarClock::matrixFace) && y>=61 && y<(banner?210:240);
 }
 inline bool cityHit(int id,int x,int y,bool banner){
-    if(id==dashboard)return x>=155 && x<270 && y>=200;
+    if(isDashboard(id))return x>=155 && x<270 && y>=200;
     if(id==ModernClock::outlook)return x>=5 && x<119 && y>=61 && y<(banner?109:121);
     return id==MatrixClock::forecastFace && x>=150 && x<295 && y<28;
 }

@@ -1,3 +1,5 @@
+#include "ukraine_flag.h"
+#include "outline.h"
 #include "../data/events.h"
 #include "note_font.h"
 #include "note_layout.h"
@@ -6,6 +8,7 @@
 #include "calendar_math.h"
 #include "display_output.h"
 #include "theme.h"
+#include "ui_palette.h"
 #include <time.h>
 
 namespace {
@@ -32,9 +35,9 @@ bool flagPattern(const Notes::Icon &icon){
         if(icon.packed[j]!=(j<64?0x99:0x55))return false;
     return true;
 }
-void drawFlag(int x,int y,int width,int half,bool swap){
-    tft.fillRect(x,y,width,half,swap?0xF800:0x001F);
-    tft.fillRect(x,y+half,width,half,swap?0x07FF:0xFFE0);
+void drawFlag(int x,int y,int width,int half){
+    // The panel driver already handles RGB/BGR. Only undo a menu negative.
+    UkraineFlag::draw(tft,x,y,width,half,canvasIsNegative());
 }
 const char *noteError=nullptr;
 const char *const months[]={"January","February","March","April","May","June",
@@ -53,7 +56,7 @@ bool showAction(const Agenda::Event &e){
 bool bannerShown=false;
 unsigned long bannerStart=0;
 void eventGlyph(uint32_t cp,int x,int y,uint16_t color){
-    if(cp==0x110000){drawFlag(x,y+6,10,4,Notes::swapFlag());return;}
+    if(cp==0x110000){drawFlag(x,y+6,10,4);return;}
     const auto rows=noteFont[NoteLayout::glyph(cp)];
     for(int r=0;r<22;r++)for(int b=0;b<12;b++)
         if(rows[r]&(1<<b))tft.drawPixel(x+b,y+r,color);
@@ -76,10 +79,10 @@ bool readDate(){
 
 void drawCalendar(){
     Agenda::changed=false;
-    const uint16_t bg=getBgColor(),fg=getTextColor();
-    const bool light=bg==TFT_WHITE || fg==TFT_BLACK;
-    const uint16_t accent=light?0x032A:0x4F39, muted=light?0x8430:0x632E;
-    const uint16_t weekend=light?0x9806:0xFC92;
+    const uint16_t bg=SettingsUI::base(),fg=SettingsUI::ink(),card=SettingsUI::panelColor();
+    const bool light=SettingsUI::light();
+    const uint16_t accent=SettingsUI::accent(), muted=light?0x636d:0x9412;
+    const uint16_t weekend=light?0x9806:0xfdb2;
     clearCanvas(bg);
     tft.setFreeFont(nullptr);
     tft.setTextSize(1);
@@ -108,15 +111,15 @@ void drawCalendar(){
                 eventGlyph(cells[i].cp,10+x,64+22*line,fg);
             }
             const bool show=showAction(e);
-            if(show)tft.fillRoundRect(6,eventButtonY,308,34,7,accent);
+            if(show)Outline::box(6,eventButtonY,308,34,7,accent);
             else tft.drawRoundRect(6,eventButtonY,308,34,7,accent);
             tft.setTextColor(show?(light?TFT_WHITE:TFT_BLACK):accent,show?accent:bg);
             tft.drawString(show?"Show on clock":"Hide from clock",160,181,2);
         }else tft.drawString("No events",160,106,2);
         const char *labels[]={"Back","Previous","Next"};
         for(int i=0;i<3;i++){
-            tft.setTextColor(i && count<2?muted:fg,bg);
-            tft.drawRoundRect(5+105*i,203,100,33,7,muted);
+            tft.setTextColor(i && count<2?muted:fg,card);
+            Outline::box(5+105*i,203,100,33,8,card);
             tft.drawString(labels[i],55+105*i,219,2);
         }
         return;
@@ -138,7 +141,7 @@ void drawCalendar(){
             auto &c=cells[i];
             if(c.y/7!=page)continue;
             int x=10+c.x,y=37+23*(c.y%7);
-            if(c.cp==0x110000)drawFlag(x,y+5,16,6,Notes::swapFlag());
+            if(c.cp==0x110000)drawFlag(x,y+5,16,6);
             else if(c.icon>=0 && c.icon<item.count){
                 const auto &icon=item.icons[c.icon];
                 for(int j=0;j<256;j++){
@@ -152,10 +155,13 @@ void drawCalendar(){
             }
             if(item.done)tft.drawFastHLine(x,y+11,c.icon>=0?18:12,fg);
         }
-        tft.drawRoundRect(6,204,100,32,7,accent);
+        Outline::box(6,204,100,32,8,card);
+        tft.setTextColor(fg,card);
         tft.drawString("Back",56,220,2);
+        if(pages>1)Outline::box(110,204,100,32,8,card);
         if(pages>1)tft.drawString(page?"Previous":"Next",160,220,2);
-        tft.drawRoundRect(214,204,100,32,7,accent);
+        Outline::box(214,204,100,32,8,accent);
+        tft.setTextColor(bg,accent);
         tft.drawString(item.done?"Undo":"Done",264,220,2);
         return;
     }
@@ -163,11 +169,10 @@ void drawCalendar(){
         Notes::changed=false;
         total=rowCount=0;
         bool failed=false;
-        const bool swap=Notes::swapFlag();
         if(noteError)tft.drawString(noteError,160,19,2);
         else {
             tft.drawString("To-dos & notes",160,19,4);
-            drawFlag(277,9,32,10,swap);
+            // drawFlag(277,9,32,10);
         }
         Notes::Item item{};
         for(int i=0;i<Notes::capacity;i++){
@@ -180,17 +185,17 @@ void drawCalendar(){
             if(!Notes::read(visible[i].slot,item)){failed=true;break;}
             const int top=NoteList::top+rowCount*NoteList::rowHeight;
             const int y=top+7;
-            if(rowCount)tft.fillRect(6,top-2,297,2,muted);
+            Outline::box(5,top,299,30,7,card);
             ++rowCount;
             const int boxY=top+2;
-            tft.fillRoundRect(9,boxY,NoteList::boxSize,NoteList::boxSize,5,accent);
+            tft.fillRoundRect(9,boxY,NoteList::boxSize,NoteList::boxSize,6,item.done&&!light?Outline::success:accent);
             if(item.done){
                 for(int dy=-1;dy<=1;++dy){
                     tft.drawLine(14,boxY+12+dy,20,boxY+18+dy,bg);
                     tft.drawLine(20,boxY+18+dy,30,boxY+7+dy,bg);
                 }
             }else{
-                tft.fillRoundRect(11,boxY+2,NoteList::boxSize-4,NoteList::boxSize-4,3,bg);
+                tft.fillRoundRect(11,boxY+2,NoteList::boxSize-4,NoteList::boxSize-4,3,card);
             }
             int inkWidth=0;
             for(int bitIndex=0;bitIndex<4096;bitIndex++){
@@ -203,7 +208,7 @@ void drawCalendar(){
                 const auto &icon=item.icons[k];
                 if(icon.x>240)continue;
                 if(flagPattern(icon)){
-                    drawFlag(textX+icon.x,y+2,16,6,swap);
+                    drawFlag(textX+icon.x,y+2,16,6);
                     if(icon.x+16>inkWidth)inkWidth=icon.x+16;
                     continue;
                 }
@@ -225,16 +230,16 @@ void drawCalendar(){
         const char *buttons[]={"Back","Up",range,"Down"};
         for(int i=0;i<4;i++){
             bool off=(i==1 && !offset)||(i==3 && offset+rowCount>=total);
-            if(i!=2)tft.drawRoundRect(4+79*i,203,74,33,7,off?muted:accent);
-            tft.setTextColor(off?muted:fg,bg);
+            Outline::box(4+79*i,203,74,33,8,card);
+            tft.setTextColor(off?muted:i==2?accent:fg,card);
             tft.drawString(buttons[i],41+79*i,219,2);
         }
         return;
     }
-    tft.drawString(title,160,19,4);
+    tft.drawString(title,160,19,tft.textWidth(title,4)>212?2:4);
     for(int side=-1;side<=1;side+=2){
         int x=160+side*133;
-        tft.drawRoundRect(x-21,3,43,32,7,muted);
+        Outline::box(x-21,3,43,32,8,card);
         for(int k=0;k<2;k++){
             tft.drawLine(x-side*3+k,13,x+side*3+k,19,accent);
             tft.drawLine(x+side*3+k,19,x-side*3+k,25,accent);
@@ -245,8 +250,9 @@ void drawCalendar(){
             Month m{view.year,i+1};
             int x=4+i%4*78,y=39+i/4*54;
             char label[4]={months[i][0],months[i][1],months[i][2],0};
-            tft.drawRoundRect(x,y,75,51,6,m.same(today)?accent:muted);
-            tft.setTextColor(m.same(today)?accent:fg,bg);
+            Outline::box(x,y,75,51,7,card);
+            if(m.same(today))tft.drawRoundRect(x,y,75,51,4,accent);
+            tft.setTextColor(m.same(today)?accent:fg,card);
             tft.drawString(label,x+37,y+10,2);
             int start=m.firstColumn();
             for(int n=1;n<=m.length();n++){
@@ -269,8 +275,8 @@ void drawCalendar(){
             const bool here=n>0 && n<=count;
             const bool mark=here && view.same(today) && n==todayDay;
             const int value=n<1?prev+n:(n>count?n-count:n);
-            if(mark)tft.fillRoundRect(x-17,y-10,35,21,6,accent);
-            tft.setTextColor(mark?(light?TFT_WHITE:TFT_BLACK):(!here?muted:(c>=5?weekend:fg)),mark?accent:bg);
+            if(here)tft.fillRoundRect(x-19,y-10,39,21,6,mark?accent:card);
+            tft.setTextColor(mark?(light?TFT_WHITE:TFT_BLACK):(!here?muted:(c>=5?weekend:fg)),mark?accent:here?card:bg);
             tft.drawString(String(value),x,y,2);
             if(here){
                 char date[12];monthDate(date,n);
@@ -284,9 +290,9 @@ void drawCalendar(){
     const char *labels[]={"Back",mode==Annual?"Month":"Year","Notes","Today"};
     for(int i=0;i<4;i++){
         int x=4+78*i;
-        if(i==3)tft.fillRoundRect(x,203,74,33,7,accent);
-        else tft.drawRoundRect(x,203,74,33,7,muted);
-        tft.setTextColor(i==3?(light?TFT_WHITE:TFT_BLACK):fg,i==3?accent:bg);
+        if(i==3)Outline::box(x,203,74,33,7,light?0xdefb:accent,true);
+        else Outline::box(x,203,74,33,7,card);
+        tft.setTextColor(i==3&&SettingsUI::darkLabel()?TFT_BLACK:fg,i==3?(light?0xdefb:accent):card);
         tft.drawString(labels[i],x+37,219,2);
     }
     tft.setTextColor(fg,bg);
@@ -366,9 +372,6 @@ bool calendarBack(int x,int y){
             if(x<80){mode=Monthly;drawCalendar();}
             else if(x<160)scrollNotes(-1);
             else if(x>=238)scrollNotes(1);
-        }else if(y<39 && x>=265){
-            if(!Notes::toggleFlag())noteError="Color setting not saved";
-            drawCalendar();
         }
         else if(NoteList::rowAt(y)>=0 && NoteList::rowAt(y)<rowCount){
             const VisibleNote row=visible[offset+NoteList::rowAt(y)];
@@ -478,6 +481,7 @@ bool updateEventBanner(const struct tm &ti,bool redraw,EventBanner::View screen)
     if(!redraw&&bannerShown&&previous==start)return false;
     previous=start;bannerShown=true;
     tft.fillRoundRect(box.x,box.y,box.w,EventBanner::height,5,0x11ea);
+
     tft.fillCircle(box.x+7,box.y+12,3,0xff60);
     for(int j=0;j<box.columns()&&start+j<n;j++)
         eventGlyph(cells[start+j].cp,box.x+15+j*12,box.y+1,TFT_WHITE);

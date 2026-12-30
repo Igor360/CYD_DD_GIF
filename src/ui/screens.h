@@ -33,6 +33,7 @@ void drawCityLookupConfirm();
 void drawCustomCityInput();
 void drawCustomCountryInput();
 void drawFirmwareScreen();
+void drawMenuColors();
 void drawGraphicsScreen();
 void drawInitialSetup();
 

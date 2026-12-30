@@ -1,3 +1,5 @@
+#include "ui/graphics_style.h"
+#include "ui/panel_colors.h"
 #include "ui/settings_layout.h"
 #include "ui/tap_guide.h"
 #include "hal/touch_input.h"
@@ -78,17 +80,19 @@ Ref: https://github.com/lachimalaif/DataDisplay-V1-instalator/tree/main
 
 XPT2046_Touchscreen ts( T_CS );  // Poll directly so a missed IRQ edge cannot suppress a press.
 Preferences prefs;
+int menuMode=THEME_DARK;
+bool menuLight=false;
 bool isWhiteTheme = false;  // NOW IT'S HERE, SO EVERYONE CAN SEE IT
 
 // ================= NEW VARIABLES FOR CLOCKS =================
 bool isDigitalClock = false; // false = Analog, true = Digital
 bool is12hFormat = false;    // false = 24h, true = 12h
 bool showDigitalSeconds = true; // true = show seconds on digital clock face
-bool invertColors = false;  // NEW VARIABLE: Invert colors for CYD boards with inverted displays
+bool invertColors = false;  // Menu inversion preference
 bool displayFlipped = false; // true = rotation 3 (180° flipped), false = rotation 1 (normal)
 
 // ================= OTA UPDATE GLOBALS =================
-const char *FIRMWARE_VERSION = "3.0.12";  // CURRENT VERSION
+const char *FIRMWARE_VERSION = "3.0.13";  // CURRENT VERSION
 const char *VERSION_CHECK_URL = "";
 const char *FIRMWARE_URL = "";
 
@@ -246,6 +250,13 @@ void setup() {
     // Open read-write (not read-only) so the namespace is created if absent — avoids the
     // nvs_open NOT_FOUND error that fires when the namespace has never been written.
     prefs.begin( "sys", false );  // creates namespace if absent; isKey() still false on fresh device
+    // Graphics also works before Wi-Fi has been configured.
+    const int savedMode=prefs.isKey("themeMode")?prefs.getInt("themeMode",THEME_DARK):
+        (prefs.getBool("theme",false)?THEME_WHITE:THEME_DARK);
+    PanelColors::load(prefs.getInt("lcdProfile",PanelColors::defaultProfile));
+    invertColors=prefs.getBool("invertColors",false);
+    menuMode=GraphicsStyle::mode(GraphicsStyle::choice(savedMode,invertColors));
+    menuLight=menuMode==THEME_WHITE;
     bool nvsInitialized = prefs.isKey( "ssid" );
     prefs.end();
 
@@ -257,10 +268,6 @@ void setup() {
         is12hFormat = prefs.getBool( "12hFmt", false );
         showDigitalSeconds = prefs.getBool( "showSecs", true );
 
-        // FIX: Load saved theme
-        themeMode = prefs.getInt( "themeMode", THEME_DARK );
-        isWhiteTheme = prefs.getBool( "theme", false );
-        invertColors = prefs.getBool( "invertColors", false );
         displayFlipped = prefs.getBool( "dispFlip", false );
 
         // Load OTA settings
@@ -298,7 +305,7 @@ void setup() {
         log_d( "[SETUP] Weather unit loaded: %s", weatherUnitF ? "°F" : "°C" );
 
         prefs.end();
-        log_d( "[SETUP] Preferences loaded - Theme: %d, AutoDim: %d, InvertColors: %s", themeMode, autoDimEnabled, invertColors ? "TRUE" : "FALSE" );
+        log_d( "[SETUP] Preferences loaded - Theme: %d, AutoDim: %d, InvertColors: %s", menuMode, autoDimEnabled, invertColors ? "TRUE" : "FALSE" );
     } // end if ( nvsInitialized )
 
     // ===== TFT LCD INITIALIZATION =====
@@ -308,14 +315,13 @@ void setup() {
                   panel.width(), panel.height(), panel.getRotation());
     // Use the same inversion preference at boot and in Graphics.
     delay( 50 );
-    panel.invertDisplay( invertColors );
+    PanelColors::apply();
     delay( 50 );
 
     clearCanvas( getBgColor() ); // Fill screen with theme colour while backlight is still off
     backlightInit( brightness );     // Attach LEDC and reveal the screen at user brightness
     panelTest(false);
 
-    log_d( "[SETUP] Display inverted (SW): %s | User wants inversion: %s", invertColors ? "TRUE" : "FALSE", invertColors ? "YES" : "NO" );
 
     log_d( "[SETUP] TFT initialized" );
 
@@ -415,7 +421,7 @@ void loop() {
     // 1. WiFi CONNECTION CHECK
     if ( WiFi.status() != WL_CONNECTED ) {
         if ( currentState != WIFICONFIG && currentState != KEYBOARD && currentState != SSID_INPUT && currentState != CUSTOMCITYINPUT && currentState != CUSTOMCOUNTRYINPUT &&
-                currentState != SETTINGS && currentState != WEATHERCONFIG && currentState != REGIONALCONFIG && currentState != GRAPHICSCONFIG &&
+                currentState != SETTINGS && currentState != WEATHERCONFIG && currentState != REGIONALCONFIG && currentState != GRAPHICSCONFIG && currentState != MENU_COLORS && currentState != PANEL_COLORS &&
                 currentState != FIRMWARE_SETTINGS && currentState != COUNTRYSELECT && currentState != CITYSELECT && currentState != LOCATIONCONFIRM &&
                 currentState != TOOL_SETUP && currentState != WORLD_SETUP && currentState != WATCH_FACES && currentState != TAP_GUIDE && currentState != MOON_SCREEN && currentState != WEEK_WEATHER && currentState != DATE_CLOCK && currentState != SIMPLE_CLOCK && currentState != MONTH_CALENDAR && currentState != COUNTRYLOOKUPCONFIRM && currentState != CITYLOOKUPCONFIRM ) {
             currentState = CLOCK;
@@ -435,6 +441,8 @@ void loop() {
     static bool compactDate=false;
     // Forecast subpages leave clockFaceIndex untouched. Remember which clock owns this visit.
     static ScreenState forecastOrigin=CLOCK;
+    static bool calendarFromSettings=false;
+    if(currentState!=MONTH_CALENDAR)calendarFromSettings=false;
     auto enterForecast=[&](int day){
         forecastOrigin=currentState;
         currentState=WEEK_WEATHER;
@@ -456,7 +464,9 @@ void loop() {
     static unsigned long noticeStart=0;
     bool faceJustInstalled=false;
     auto showHome=[&](){
-        currentState=homeFace==F::dashboard?CLOCK:homeFace==F::animation?SIMPLE_CLOCK:DATE_CLOCK;
+        isWhiteTheme=homeFace==F::lightDashboard;
+        themeMode=isWhiteTheme?THEME_WHITE:THEME_DARK;
+        currentState=F::isDashboard(homeFace)?CLOCK:homeFace==F::animation?SIMPLE_CLOCK:DATE_CLOCK;
         clockFaceIndex=homeFace>=0?homeFace:0;
         lastSec=-1;
         forceClockRedraw=true;
@@ -576,10 +586,13 @@ void loop() {
         int y = map(touch.y, touchYMin, touchYMax, 0, SCREEN_HEIGHT);
         x = constrain(x, 0, SCREEN_WIDTH - 1);
         y = constrain(y, 0, SCREEN_HEIGHT - 1);
+        if(currentState!=CLOCK && currentState!=SIMPLE_CLOCK && currentState!=DATE_CLOCK && !isUpdating)
+            beginTouchRipple(x,y);
         const int modernDay=currentState==DATE_CLOCK?ModernClock::dayAt(clockFaceIndex,x,y,compactDate):-1;
+        const int menuHit=currentState==SETTINGS?Layout::menuItem(Layout::menuPage,x,y):-1;
         int toolHit=-1;
         for(int i=0;i<3;i++)
-            if((currentState==SETTINGS && Layout::tool(i).hit(x,y)) ||
+            if((menuHit==i+2) ||
                (currentState==CLOCK && TimeTools::shortcut(i).hit(x,y)))toolHit=i;
         const bool timeHit=((currentState==CLOCK || currentState==SIMPLE_CLOCK) &&
                             x>=160 && x<=300 && y>=32 && y<120) ||
@@ -608,9 +621,13 @@ void loop() {
                 if(toolFromClock)showHome();
                 else {currentState=SETTINGS;drawSettingsScreen();}
             }
-        }else if(currentState==SETTINGS && Layout::forecast.hit(x,y)){
+        }else if(menuHit==8){
+            calendarFromSettings=true;
+            currentState=MONTH_CALENDAR;
+            openCalendar();
+        }else if(menuHit==7){
             enterForecast(-1);
-        }else if(currentState==SETTINGS && Layout::world.hit(x,y)){
+        }else if(menuHit==1){
             toolFromClock=false;
             currentState=WORLD_SETUP;
             WorldTime::open();
@@ -621,7 +638,7 @@ void loop() {
                 if(toolFromClock)showHome();
                 else {currentState=SETTINGS;drawSettingsScreen();}
             }
-        }else if(currentState==SETTINGS && Layout::faces.hit(x,y)){
+        }else if(menuHit==0){
             currentState=WATCH_FACES;
             facePage=F::indexOf(homeFace)/F::perPage;
             drawWatchFaces(facePage,homeFace);
@@ -655,6 +672,11 @@ void loop() {
             startX=x;startY=anchor=y;
             tracking=true;
             dragged=false;
+        }else if(currentState==MONTH_CALENDAR && calendarFromSettings){
+            if(calendarBack(x,y)){
+                currentState=SETTINGS;
+                drawSettingsScreen();
+            }
         }else if(currentState==DATE_CLOCK && F::calendarHit(clockFaceIndex,x,y,compactDate)){
             currentState=MONTH_CALENDAR;
             openCalendar();
@@ -713,11 +735,12 @@ void loop() {
     // Resolve the timeout before deciding which face to redraw this frame.
     if(currentState!=CLOCK && currentState!=DATE_CLOCK && currentState!=SIMPLE_CLOCK &&
        millis()-lastTouchTime>SETTINGS_INACTIVITY_TIMEOUT){
+        if(currentState==PANEL_COLORS)PanelColors::apply();
         if(currentState==WEEK_WEATHER && forecastOrigin!=SETTINGS)exitForecast();
         else {currentState=CLOCK;lastSec=-1;}
     }
     // Existing menus signal Home with CLOCK. Resolve the user's choice before drawing.
-    if(currentState==CLOCK && homeFace!=F::dashboard)showHome();
+    if(currentState==CLOCK && !F::isDashboard(homeFace))showHome();
     const bool dateOnly=currentState==DATE_CLOCK;
     const bool simple=currentState==SIMPLE_CLOCK;
     if(currentState!=CLOCK && !simple && runningGif) { stopGif(); runningGif=false; }
@@ -733,7 +756,7 @@ void loop() {
         const bool matrixCalendar=clockFaceIndex==CalendarClock::matrixFace;
         const bool combined=clockFaceIndex==MatrixClock::combinedFace;
         const bool matrixForecast=combined || clockFaceIndex==MatrixClock::forecastFace;
-        const bool animated=matrixForecast || matrixCalendar || clockFaceIndex==MatrixClock::face || clockFaceIndex==NewYearClock::face || clockFaceIndex==ChristmasClock::face;
+        const bool animated=matrixForecast || matrixCalendar || clockFaceIndex==MatrixClock::face || NewYearClock::matches(clockFaceIndex) || clockFaceIndex==ChristmasClock::face;
         const bool weatherCalendar=clockFaceIndex==CalendarClock::weatherFace;
         const bool needsWeather=ModernClock::active(clockFaceIndex) || matrixForecast || weatherCalendar || (clockFaceIndex>0 && clockFaceIndex<MatrixClock::face);
         if(needsWeather && WiFi.status()==WL_CONNECTED && cityName!="" &&
@@ -758,7 +781,7 @@ void loop() {
                     else if(matrixForecast)MatrixClock::drawForecast(ti,visible,now);
                     else if(matrixCalendar)CalendarClock::drawMatrix(ti,visible,now);
                     else if(clockFaceIndex==ChristmasClock::face)ChristmasClock::draw(ti,visible,now);
-                    else if(clockFaceIndex==NewYearClock::face)NewYearClock::draw(ti,visible,now);
+                    else if(NewYearClock::matches(clockFaceIndex))NewYearClock::draw(ti,visible,now,clockFaceIndex==NewYearClock::lightFace);
                     else MatrixClock::draw(ti,visible,now);
                     lastAnimationFrame=now;
                 }else if(clockFaceIndex==CalendarClock::face || weatherCalendar)CalendarClock::draw(ti,visible,weatherCalendar);
@@ -824,13 +847,6 @@ void loop() {
 
                     // Now clear and paint the final layout
                     clearCanvas( getBgColor() );
-                    if ( themeMode == THEME_BLUE ) {
-                        fillGradientVertical( 0, 0, 320, 240, blueDark, blueLight );
-                    }
-                    else if ( themeMode == THEME_YELLOW ) {
-                        fillGradientVertical( 0, 0, 320, 240, yellowDark, yellowLight );
-                    }
-
                     drawWeatherSection();
                     drawDateAndWeek( &ti );
                     drawSettingsIcon();
@@ -913,6 +929,8 @@ void loop() {
         else presentDisplay();
     }
     else if(gifChanged) presentGif();
+    updateTouchRipple(isUpdating || currentState==CLOCK || currentState==SIMPLE_CLOCK ||
+                      currentState==DATE_CLOCK || installedFaceName!=nullptr);
     delay( 4 );
 }
 

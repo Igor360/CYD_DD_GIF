@@ -34,6 +34,7 @@ extern bool      forceClockRedraw;
 extern bool isDigitalClock;
 extern bool is12hFormat;
 extern bool showDigitalSeconds;
+extern ScreenState currentState;
 extern bool isWhiteTheme;
 extern int  themeMode;
 
@@ -108,47 +109,29 @@ void drawClockFace() {
     forceClockRedraw = true;
 }
 
-void drawDateAndWeek( const struct tm *ti ) {
-    uint16_t dateColor = getTextColor();
-    if ( themeMode == THEME_YELLOW ) {
-        dateColor = TFT_BLACK;
-    }
+static uint16_t dashboardMuted(){return isWhiteTheme?0x4a69:0xb596;}
+static uint16_t dashboardRule(){return isWhiteTheme?0xbdf7:0x4208;}
 
-    tft.setFreeFont( NULL );
-    tft.setTextColor( dateColor, getBgColor() );
-    tft.setTextDatum( MC_DATUM );
-
-    tft.fillRect( 155, 160, 165, 80, getBgColor() );
-
-    char dateBuf[ 30 ];
-    strftime( dateBuf, sizeof( dateBuf ), "%B %d, %Y", ti );
-    tft.drawString( String( dateBuf ), clockX, 175, 2 );
-
-    int weekNum = 0;
-    char weekBuf[ 20 ];
-    strftime( weekBuf, sizeof( weekBuf ), "%V", ti );
-    weekNum = atoi( weekBuf );
-
-    const char *dayNames[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
-    String dayStr = String( dayNames[ ti->tm_wday ] );
-    String weekStr = "Week " + String( weekNum ) + ", " + dayStr;
-    tft.drawString( weekStr, clockX, 193, 2 );
-
-    if ( cityName != "" ) {
-        if ( themeMode == THEME_YELLOW ) {
-            tft.setTextColor( 0x0220, getBgColor() ); // Dark green
-        }
-        else {
-            tft.setTextColor( TFT_SKYBLUE, getBgColor() );
-        }
+void drawDateAndWeek(const struct tm *ti){
+    const uint16_t bg=getBgColor();
+    tft.setFreeFont(nullptr);
+    tft.setTextSize(1);
+    tft.setTextDatum(MC_DATUM);
+    tft.fillRect(155,160,165,80,bg);
+    char line[32];
+    strftime(line,sizeof line,"%d %b %Y",ti);
+    tft.setTextColor(getTextColor(),bg);
+    tft.drawString(line,clockX,173,2);
+    strftime(line,sizeof line,"%a  /  Week %V",ti);
+    tft.setTextColor(dashboardMuted(),bg);
+    tft.drawString(line,clockX,192,2);
+    if(cityName.length()){
         String label=cityName;
-        int font=tft.textWidth(label,2)>112 ? 1 : 2;
-        if(tft.textWidth(label,font)>112) label=label.substring(0,15)+"...";
+        int font=tft.textWidth(label,2)>112?1:2;
+        if(tft.textWidth(label,font)>112)label=label.substring(0,15)+"...";
+        tft.setTextColor(getTextColor(),bg);
         tft.drawString(label,clockX,218,font);
     }
-
-    // The date panel is cleared above. Leave the area below the city blank.
-
 }
 
 void drawDigitalClock( int h, int m, int s ) {
@@ -215,13 +198,17 @@ void drawDigitalClock( int h, int m, int s ) {
     if ( showDigitalSeconds ) {
         char secStr[ 3 ];
         sprintf( secStr, "%02d", s );
-        tft.setTextColor( getSecHandColor(), bgColor );
+        if(currentState==CLOCK){
+            tft.setTextColor(clockColor,bgColor);
+            tft.drawFastHLine(clockX-58,secY,26,dashboardRule());
+            tft.drawFastHLine(clockX+32,secY,26,dashboardRule());
+        }else tft.setTextColor(getSecHandColor(),bgColor);
         tft.drawString( secStr, clockX, secY );
     }
     else if ( forceClockRedraw ) {
         // Clear the seconds area when hidden (only needed on forced redraws —
         // per-glyph bg fill keeps it clean during normal second ticks).
-        int secW = tft.textWidth( "00" );
+        int secW = currentState==CLOCK?120:tft.textWidth("00");
         tft.fillRect( clockX - secW / 2, secY - secFontH / 2, secW, secFontH, bgColor );
     }
     tft.setTextFont( 0 );  // clear free font, restore default
@@ -252,7 +239,7 @@ void updateHands( int h, int m, int s ) {
 
     uint16_t bgColor       = getBgColor();
     uint16_t mainHandColor = getTextColor();
-    uint16_t secColor      = getSecHandColor();
+    uint16_t secColor      = currentState==CLOCK?mainHandColor:getSecHandColor();
 
     // ── Render full clock face into sprite then push in one write (no flicker) ──
     tft.fillRect(clockX-radius-3, clockY-radius-3, 2*(radius+3), 2*(radius+3), bgColor);
@@ -310,18 +297,9 @@ void updateHands( int h, int m, int s ) {
 void drawWeatherSection() {
     uint16_t bg = getBgColor();
     uint16_t txt = getTextColor();
-    uint16_t txtContrast = TFT_SKYBLUE;
-
-    if ( themeMode == THEME_BLUE ) {
-        txtContrast = TFT_YELLOW;
-    }
-    else if ( themeMode == THEME_YELLOW ) {
-        txtContrast = TFT_BLACK;
-    }
-
-    tft.fillRect( 0, 0, 155, 95, bg );
-    tft.fillRect( 0, 105, 155, 100, bg );
-    tft.fillRect( 0, 206, 155, 34, bg );
+    const uint16_t txtContrast=txt;
+    tft.setTextSize(1);
+    tft.fillRect(0,0,155,240,bg);
 
     if ( !initialWeatherFetched ) {
         tft.setTextColor( txt, bg );
@@ -352,37 +330,23 @@ void drawWeatherSection() {
 
     tft.setFreeFont( NULL );
     tft.setTextColor( txt, bg );
-    tft.setCursor( 5, 75 );
-    if ( weatherUnitInHg ) {
-        float pressInHg = currentPressure * 0.02953f;
-        tft.printf( "RH: %d%%  P: %.2f inHg", currentHumidity, pressInHg );
+    tft.setTextColor(dashboardMuted(),bg);
+    tft.setCursor(5,73);
+    tft.printf("RH %d%%",currentHumidity);
+    tft.setCursor(76,73);
+    if(weatherUnitInHg)tft.printf("%.2f inHg",currentPressure*0.02953f);
+    else tft.printf("%d hPa",currentPressure);
+    tft.setCursor(5,86);
+    tft.printf("Wind %.1f %s %s",currentWindSpeed*(weatherUnitMph?0.621371:1.0),
+               weatherUnitMph?"mph":"km/h",getWindDir(currentWindDirection).c_str());
+    for(int i=0;i<2;i++){
+        int x=5+76*i;
+        tft.drawBitmap(x,98,i?icon_sunset:icon_sunrise,16,16,dashboardMuted());
+        tft.setCursor(x+19,102);
+        tft.setTextColor(txt,bg);
+        tft.print(i?sunsetTime:sunriseTime);
     }
-    else {
-        tft.printf( "RH: %d%%  P: %d hPa", currentHumidity, currentPressure );
-    }
-
-    tft.setCursor( 5, 88 );
-    if ( weatherUnitMph ) {
-        float windMph = currentWindSpeed * 0.621371;
-        tft.printf( "Wind: %.1f mph %s", windMph, getWindDir( currentWindDirection ).c_str() );
-    }
-    else {
-        tft.printf( "Wind: %.1f km/h %s", currentWindSpeed, getWindDir( currentWindDirection ).c_str() );
-    }
-
-    // --- Sunrise/Sunset ---
-    tft.drawBitmap( 5, 98, icon_sunrise, 16, 16, TFT_ORANGE );
-    tft.setCursor( 24, 102 );
-    tft.setTextColor( TFT_ORANGE, bg );
-    tft.print( sunriseTime );
-
-    tft.drawBitmap( 85, 101, icon_sunset, 16, 16, TFT_RED );
-    tft.setCursor( 104, 102 );
-    tft.setTextColor( TFT_RED, bg );
-    tft.print( sunsetTime );
-
-    tft.setTextColor( txt, bg );
-    tft.drawFastHLine( 5, 120, 145, TFT_DARKGREY );
+    tft.drawFastHLine(5,120,145,dashboardRule());
 
     // --- 2. Forecast ---
     tft.setTextColor( txt, bg );
@@ -405,7 +369,7 @@ void drawWeatherSection() {
     }else tft.drawString("Forecast unavailable",5,146,1);
     tft.setTextDatum(ML_DATUM);
     tft.setTextColor(txt,bg);
-    tft.drawFastHLine( 5, 200, 145, TFT_DARKGREY );
+    tft.drawFastHLine( 5, 200, 145, dashboardRule() );
 
     // --- 3. Moon phase ---
     struct tm ti;

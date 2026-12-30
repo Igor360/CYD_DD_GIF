@@ -1,6 +1,8 @@
+#include "outline.h"
 #include "week_screen.h"
 #include "display_output.h"
 #include "theme.h"
+#include "ui_palette.h"
 #include "forecast_art.h"
 #include "../net/weather_api.h"
 #include "../net/week_data.h"
@@ -40,36 +42,39 @@ int focusHour(int day){
     return day==0 && weekly.nowHour>=0?weekly.nowHour:12;
 }
 void draw(){
-    const uint16_t bg=getBgColor(),fg=getTextColor();
-    const bool light=bg==TFT_WHITE || fg==TFT_BLACK;
-    const uint16_t accent=light?0x032a:0x4f39,blue=light?0x021d:0x55bf,grid=light?0xbdf7:0x4228;
+    const uint16_t bg=SettingsUI::base(),fg=SettingsUI::ink(),card=SettingsUI::panelColor();
+    const bool light=SettingsUI::light();
+    const uint16_t accent=SettingsUI::accent(),blue=light?0x021d:0x55bf,grid=light?0xbdf7:0x4228;
     clearCanvas(bg);
     tft.setFreeFont(nullptr);tft.setTextSize(1);tft.setTextDatum(MC_DATUM);
+    uint16_t paper=bg;
     auto label=[&](String text,int x,int y,uint16_t c){
-        tft.setTextColor(c,bg);tft.drawString(text,x,y,2);
+        tft.setTextColor(c,paper);tft.drawString(text,x,y,2);
     };
     auto footerButton=[&](int center,int width,const char *title,bool enabled){
-        const uint16_t color=enabled?accent:grid;
-        tft.drawRoundRect(center-width/2,205,width,31,6,color);
-        label(title,center,221,color);
+        const uint16_t color=enabled?fg:(light?0x736e:0x8410);
+        Outline::box(center-width/2,205,width,31,8,card);
+        tft.setTextColor(color,card);
+        tft.drawString(title,center,221,2);
     };
     const char *unit=weatherUnitF?"F":"C";
     if(!weekly.ready || !initialWeatherFetched){
         label("Forecast unavailable",160,94,fg);
         label("Check WiFi and city settings",160,122,fg);
-        label("Back",160,218,accent);return;
+        footerButton(160,140,"Back",true);return;
     }
     if(selected<0){
         String name=weatherCity;
         while(name.length() && tft.textWidth(name,2)>86)name.remove(name.length()-1);
         label(name,46,13,accent);label("Daily",126,13,fg);label("Low",191,13,fg);label(String("High ")+unit,237,13,fg);
         label("Precip.",292,13,blue);
+        paper=card;
         for(int i=0;i<7;i++){
             auto &d=weekly.days[i];
             int y=38+i*25;
-            tft.drawFastHLine(6,y-12,308,grid);
+            Outline::box(3,y-11,314,23,6,card);
             label(String(ForecastArt::weekday(d.date))+" "+atoi(d.date+8),33,y,i?fg:accent);
-            ForecastArt::icon(d.code,false,65,y-10,1,bg,light);
+            ForecastArt::icon(d.code,false,65,y-10,1,card,light);
             label(ForecastArt::brief(d.code),126,y,fg);
             label(String(displayTemperature(d.low)),191,y,blue);label(String(displayTemperature(d.high)),237,y,accent);
             int peak=-1;
@@ -77,9 +82,9 @@ void draw(){
             label(peak<0?String("--"):String(peak)+"%",292,y,blue);
         }
         tft.drawFastHLine(6,201,308,grid);
-        label("Back",35,220,accent);
-        tft.drawRoundRect(nowLeft,202,246,37,6,accent);
-        ForecastArt::icon(weatherCode,weekly.now.daylight==0,78,210,1,bg,light);
+        footerButton(35,62,"Back",true);
+        Outline::box(nowLeft,202,246,37,8,card);
+        ForecastArt::icon(weatherCode,weekly.now.daylight==0,78,210,1,card,light);
         String nowText=String("Now  ")+displayTemperature(currentTemp)+" "+unit+"  "+ForecastArt::brief(weatherCode);
         label(nowText,197,212,accent);
         String feelsNow="Feels like --";
@@ -151,11 +156,13 @@ void draw(){
     if(hourlyList){
         const int first=hour/pageHours*pageHours;
         char line[48];
+        paper=card;
         for(int i=0;i<2;i++){
             uint16_t color=(i?selected<6:selected>0)?accent:grid;
-            tft.drawRoundRect(i?242:2,2,76,32,6,color);
+            Outline::box(i?242:2,2,76,32,8,card);
             label(i?"Next day":"Prev day",i?280:40,18,color);
         }
+        paper=bg;
         label(d.date,160,10,fg);
         label(condition,160,27,blue);
         const int centers[]={97,191,241,293};
@@ -167,13 +174,14 @@ void draw(){
         label("Hum.",centers[1],46,colors[1]);
         label("Precip.",centers[2],46,colors[2]);
         label(weatherUnitMph?"mph":"km/h",centers[3],46,colors[3]);
+        paper=card;
         for(int row=0;row<pageHours;++row){
             int h=first+row,y=listTop+row*rowHeight+rowHeight/2;
-            tft.drawFastHLine(5,y-rowHeight/2,310,grid);
+            Outline::box(2,y-11,316,22,6,card);
             snprintf(line,sizeof line,"%02d:00",h);
             label(line,26,y,h==hour?accent:fg);
             if(h==hour)tft.drawRoundRect(2,y-11,48,23,4,accent);
-            if(d.available[h])ForecastArt::icon(d.detail[h].code,d.detail[h].daylight==0,52,y-10,1,bg,light);
+            if(d.available[h])ForecastArt::icon(d.detail[h].code,d.detail[h].daylight==0,52,y-10,1,card,light);
             float feels=d.detail[h].feels;
             if(d.available[h] && isfinite(feels))label(String(displayTemperature(feels)),feelsX,y,feelsColor);
             else label("--",feelsX,y,fg);
@@ -194,17 +202,20 @@ void draw(){
     if(icons){
         label(d.date,54,14,fg);
         label(condition,212,14,accent);
+        paper=card;
         const char *tabs[]={"Temp","Hum.","Precip.","Wind","Icons"};
         for(int i=0;i<5;i++){
-            tft.drawRoundRect(i*64+2,28,60,34,5,i==4?accent:grid);
+            Outline::box(i*64+2,28,60,34,7,card);
+            if(i==4)tft.drawRoundRect(i*64+2,28,60,34,7,accent);
             label(tabs[i],i*64+32,45,i==4?accent:fg);
         }
         for(int h=0;h<24;h++){
             int x=1+53*(h%6),y=65+34*(h/6);
-            tft.drawRoundRect(x,y,51,32,5,h==hour?accent:grid);
+            Outline::box(x,y,51,32,6,card);
+            if(h==hour)tft.drawRoundRect(x,y,51,32,7,accent);
             char stamp[4];snprintf(stamp,sizeof stamp,"%02d",h);
             label(stamp,x+13,y+16,h==hour?accent:fg);
-            ForecastArt::icon(d.detail[h].code,d.detail[h].daylight==0,x+25,y+6,1,bg,light);
+            ForecastArt::icon(d.detail[h].code,d.detail[h].daylight==0,x+25,y+6,1,card,light);
         }
         footerButton(40,76,"Week",true);
         footerButton(120,76,"List",true);
@@ -236,10 +247,11 @@ void draw(){
         label(String(displayTemperature(d.low))+" / "+displayTemperature(d.high)+" "+unit,261,14,fg);
     }
     const bool temperature=metric==Metric::Temperature;
+    paper=card;
     const bool overlay=showPrecip && metric!=Metric::Precipitation;
     for(int i=0;i<4;++i){
         int left=i*64+2,center=left+30;
-        tft.drawRoundRect(left,27,60,43,5,i==active?ink:grid);
+        Outline::box(left,27,60,43,7,card,i==active);
         label(i==1?"Hum.":names[i],center,38,i==active?ink:fg);
         int value=reading(hour,static_cast<Metric>(i));
         String valueText="--";
@@ -249,12 +261,13 @@ void draw(){
             else if(i==static_cast<int>(Metric::Wind))valueText+=String(" ")+speedUnit;
             else valueText+="%";
         }
-        tft.setTextColor(colors[i],bg);tft.drawString(valueText,center,56,tft.textWidth(valueText,2)>56?1:2);
+        tft.setTextColor(colors[i],card);tft.drawString(valueText,center,56,tft.textWidth(valueText,2)>56?1:2);
         if(i==active)tft.fillRect(left+8,67,44,3,ink);
     }
-    tft.drawRoundRect(258,27,60,43,5,grid);
+    Outline::box(258,27,60,43,7,card);
     label("Icons",288,38,fg);
-    ForecastArt::icon(info.code,info.daylight==0,278,45,1,bg,light);
+    ForecastArt::icon(info.code,info.daylight==0,278,45,1,card,light);
+    paper=bg;
     int lo=0,hi=100;
     if(wind){
         // Round up to a multiple of ten, including for a calm day.
@@ -309,10 +322,12 @@ void draw(){
     if(metric==Metric::Precipitation){
         label(ForecastArt::brief(info.code),143,185,fg);
     }else{
-        tft.drawRoundRect(87,172,121,27,6,overlay?colors[2]:grid);
+        paper=card;
+        Outline::box(87,172,121,27,7,card);
         label(overlay?"Precip. bars: on":"Precip. bars: off",147,185,overlay?colors[2]:fg);
     }
-    tft.drawRoundRect(213,172,101,27,6,accent);
+    paper=card;
+    Outline::box(213,172,101,27,7,card,true);
     label("Details >",263,185,accent);
     tft.drawFastHLine(8,201,304,grid);
     footerButton(40,76,"Week",true);

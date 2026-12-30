@@ -14,7 +14,5 @@ struct Item {
 };
 bool read(int slot,Item &item);
 bool write(int slot,const Item &item);
-bool swapFlag();
-bool toggleFlag();
 extern bool changed;
 }

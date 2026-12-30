@@ -1,4 +1,5 @@
 #include "ota.h"
+#include "../ui/outline.h"
 
 #include <WiFi.h>
 #include <HTTPClient.h>
@@ -254,10 +255,12 @@ void performOTAUpdate() {
                 updateStatus = "Update successful!";
                 log_i( "[OTA] Update successful!" );
 
-                clearCanvas( TFT_BLACK );
-                tft.setTextColor( TFT_GREEN );
-                tft.drawString( "UPDATE SUCCESS!", 160, 100, 2 );
-                tft.setTextColor( TFT_WHITE );
+                clearCanvas(SettingsUI::base());
+                Outline::box(12,65,296,100,12,SettingsUI::panelColor());
+                tft.setTextDatum(MC_DATUM);
+                tft.setTextColor(SettingsUI::accent(),SettingsUI::panelColor());
+                tft.drawString("Update successful",160,100,2);
+                tft.setTextColor(SettingsUI::ink(),SettingsUI::panelColor());
                 tft.drawString( "Rebooting...", 160, 130, 1 );
                 presentDisplay();
                 delay( 2000 );

@@ -1,3 +1,4 @@
+#include "outline.h"
 #include "moon_screen.h"
 #include "display_output.h"
 #include "theme.h"
@@ -18,7 +19,7 @@ void disc(int x,int y,int r,const MoonInfo &moon){
 }
 
 void drawMoonScreen(){
-    const uint16_t bg=getBgColor(),fg=getTextColor(),accent=fg==TFT_BLACK?0x021d:0x57b9;
+    const uint16_t bg=getBgColor(),fg=getTextColor(),accent=fg==TFT_BLACK?0x021d:Outline::focus;
     clearCanvas(bg);
     tft.setTextDatum(MC_DATUM);
     tft.setFreeFont(nullptr);
@@ -28,7 +29,8 @@ void drawMoonScreen(){
         tft.drawString(s,x,y,2);
     };
     tft.drawFastHLine(8,200,304,0x8410);
-    text("< Back",160,220,accent);
+    Outline::box(6,204,308,32,8,bg,true);
+    text("< Back",160,220,fg);
     tm date{};
     if(!getLocalTime(&date,10)){
         text("Waiting for clock sync",160,100,fg);

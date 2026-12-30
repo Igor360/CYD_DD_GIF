@@ -1,3 +1,4 @@
+#include "outline.h"
 #include "alarm_sound.h"
 #include "time_tools.h"
 #include "display_output.h"
@@ -13,7 +14,8 @@ namespace {
 State state;
 int soundId=0;
 AlarmSound::Player player;
-constexpr uint16_t bg=0x0843,card=0x1929,mint=0x5756,gold=0xff49;
+bool classic=false;
+uint16_t bg=Outline::base,card=Outline::card,mint=Outline::text,gold=Outline::focus;
 const char *names[]={"ALARM","TIMER","STOPWATCH"};
 int current=0;
 uint64_t lastDraw=0,split=0;
@@ -81,10 +83,24 @@ void text(const char *s,int x,int y,int font,uint16_t color,uint16_t paper=bg){
     tft.setTextColor(color,paper);
     tft.drawString(s,x,y,font);
 }
+bool warmControls(){return !classic && SettingsUI::warm();}
 void button(SettingsLayout::Box b,const char *s,bool active=false){
-    uint16_t fill=active?mint:card;
-    tft.fillRoundRect(b.x,b.y,b.w,b.h,8,fill);
-    text(s,b.x+b.w/2,b.y+b.h/2,2,active?bg:TFT_WHITE,fill);
+    if(classic){
+        uint16_t fill=active?mint:card;
+        tft.fillRoundRect(b.x,b.y,b.w,b.h,8,fill);
+        text(s,b.x+b.w/2,b.y+b.h/2,2,active?bg:TFT_WHITE,fill);
+        return;
+    }
+    if(warmControls()){
+        const int cx=b.x+b.w/2;
+        const uint16_t fill=active?SettingsUI::berry:(b.y>=105 && b.y<150?SettingsUI::chestnut:card);
+        Outline::box(b.x,b.y,b.w,b.h,13,fill);
+        text(s,cx,b.y+b.h/2,2,TFT_WHITE,fill);
+        return;
+    }
+    uint16_t fill=active?Outline::focus:card;
+    Outline::box(b.x,b.y,b.w,b.h,8,fill,active);
+    text(s,b.x+b.w/2,b.y+b.h/2,2,active&&SettingsUI::darkLabel()?TFT_BLACK:TFT_WHITE,fill);
 }
 void formatTime(char *out,size_t size,uint64_t value){
     unsigned seconds=value/1000;
@@ -125,7 +141,7 @@ void icon(int tool,int x,int y,uint16_t c){
 void shortcuts(){
     const bool active[]={state.armed(),state.timer.running,state.watch.running};
     bool light=getTextColor()==TFT_BLACK || getTextColor()==0xffe0;
-    for(int i=0;i<3;i++)icon(i,shortcut(i).x+21,isDigitalClock?17:8,active[i]?(light?0x0249:mint):(light?TFT_BLACK:TFT_WHITE));
+    for(int i=0;i<3;i++)icon(i,shortcut(i).x+21,isDigitalClock?17:8,active[i]?(light?0x0249:0x5756):(light?TFT_BLACK:TFT_WHITE));
 }
 bool listOpen(int tool){
     return (tool==Alarm && alarmSlot<0) || (tool==Timer && templates) || (tool==Stopwatch && page>=0);
@@ -203,6 +219,11 @@ void open(int tool){
     draw(tool,false);
 }
 void draw(int tool,bool face){
+    classic=face;
+    bg=face?0x0843:Outline::base;
+    card=face?0x1929:Outline::card;
+    mint=face?0x5756:Outline::text;
+    gold=face?0xff49:Outline::focus;
     load();
     lastDraw=ms();
     clearCanvas(bg);
@@ -215,7 +236,7 @@ void draw(int tool,bool face){
     snprintf(title,sizeof title,"%s",viewing?"SPLITS":choosing?"TEMPLATES":names[tool]);
     if(editing)snprintf(title,sizeof title,"ALARM %d",alarmSlot+1);
     button({87,5,146,34},failed?"SAVE FAILED":title);
-    if(!failed)icon(tool,102,22,mint);
+    if(!failed)icon(tool,102,22,warmControls()?SettingsUI::amber:mint);
     time_t epoch=time(nullptr);
     tm local{};
     localtime_r(&epoch,&local);
@@ -224,16 +245,18 @@ void draw(int tool,bool face){
     // Keep the time centered in its own card, including the AM/PM line.
     constexpr SettingsLayout::Box clockBox{240,5,76,34};
     const int cx=clockBox.x+clockBox.w/2,cy=clockBox.y+clockBox.h/2;
-    tft.fillRoundRect(clockBox.x,clockBox.y,clockBox.w,clockBox.h,8,card);
-    text(buf,cx,cy+(is12hFormat?-4:1),4,TFT_GREEN,card);
-    if(is12hFormat)text(local.tm_hour<12?"AM":"PM",cx,cy+12,1,TFT_GREEN,card);
+    const uint16_t clockPaper=warmControls()?bg:card;
+    const uint16_t clockInk=warmControls()?SettingsUI::wheat:(face?TFT_GREEN:SettingsUI::accent());
+    tft.fillRoundRect(clockBox.x,clockBox.y,clockBox.w,clockBox.h,8,clockPaper);
+    text(buf,cx,cy+(is12hFormat?-4:1),4,clockInk,clockPaper);
+    if(is12hFormat)text(local.tm_hour<12?"AM":"PM",cx,cy+12,1,clockInk,clockPaper);
     if(tool==Alarm && !editing){
         for(int i=0;i<3;i++){
             local.tm_hour=state.minutes[i]/60;
             local.tm_min=state.minutes[i]%60;
             strftime(buf,sizeof buf,is12hFormat?"%I:%M %p":"%H:%M",&local);
             auto b=entry(i,false,false);
-            tft.fillRoundRect(b.x,b.y,b.w,b.h,8,card);
+            Outline::box(b.x,b.y,b.w,b.h,8,card);
             char index[4];snprintf(index,sizeof index,"#%d",i+1);
             bell(29,b.y+16,state.enabled[i]);
             text(index,29,b.y+36,1,mint,card);
@@ -314,7 +337,7 @@ void draw(int tool,bool face){
         button(control(1),timer?(run.running||run.carried?"+1 min":"Templates"):"Split");
         button(control(2),"Reset");
     }
-    if(!face)text(tool==Alarm?"Changes save automatically":"Keeps running when you leave",160,222,2,mint);
+    if(!face)text(tool==Alarm?"Changes save automatically":"Keeps running when you leave",160,222,2,warmControls()?SettingsUI::wheat:mint);
 }
 bool touch(int tool,int x,int y,bool face){
     if(tool<0)tool=current;
@@ -426,8 +449,8 @@ bool alert(bool pressed,int x,int y){
     if(!state.alerts)return false;
     if(shown!=state.alerts){
         shown=state.alerts;
-        panel.fillScreen(bg);panel.setFreeFont(nullptr);panel.setTextSize(1);panel.setTextDatum(MC_DATUM);
-        panel.setTextColor(gold,bg);
+        panel.fillScreen(SettingsUI::base());panel.setFreeFont(nullptr);panel.setTextSize(1);panel.setTextDatum(MC_DATUM);
+        panel.setTextColor(SettingsUI::accent(),SettingsUI::base());
         String message;
         if(shown & 7){
             message="Alarm";
@@ -435,8 +458,9 @@ bool alert(bool pressed,int x,int y){
         }
         if(shown & 8)message+=(shown&7)?" + timer":"Timer finished";
         panel.drawString(message,160,90,4);
-        panel.fillRoundRect(40,152,240,56,10,mint);
-        panel.setTextColor(bg,mint);panel.drawString("Dismiss",160,180,4);
+        panel.fillRoundRect(40,152,240,56,12,SettingsUI::accent());
+        
+        panel.setTextColor(SettingsUI::darkLabel()?TFT_BLACK:TFT_WHITE,SettingsUI::accent());panel.drawString("Dismiss",160,180,4);
     }else if(pressed && x>=40&&x<280&&y>=152&&y<208){
         shown=state.alerts=0;
         player.reset();

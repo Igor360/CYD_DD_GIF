@@ -1,3 +1,4 @@
+#include "outline.h"
 #include "world_time.h"
 #include "world_zones.h"
 #include "display_output.h"
@@ -11,7 +12,7 @@ namespace {
 uint8_t saved[]={0,1,2}, draft[3];
 bool loaded=false,editing=false;
 time_t lastMinute=-1;
-constexpr uint16_t navy=0x0843,card=0x1929,mint=0x5756,sky=0x77df;
+constexpr uint16_t navy=Outline::base,card=Outline::card,mint=Outline::text,sky=0xdefb;
 void load(){
     if(loaded)return;
     Preferences p;
@@ -33,9 +34,9 @@ void label(String s,int x,int y,uint16_t fg,uint16_t bg,int font=2){
     tft.drawString(s,x,y,font);
 }
 void button(SettingsLayout::Box b,const char *s,bool primary=false){
-    uint16_t bg=primary?mint:card;
-    tft.fillRoundRect(b.x,b.y,b.w,b.h,8,bg);
-    label(s,b.x+b.w/2,b.y+b.h/2,primary?navy:TFT_WHITE,bg);
+    uint16_t bg=primary?Outline::focus:card;
+    Outline::box(b.x,b.y,b.w,b.h,8,bg,primary);
+    label(s,b.x+b.w/2,b.y+b.h/2,primary&&SettingsUI::darkLabel()?TFT_BLACK:TFT_WHITE,bg);
 }
 void setupPage(bool error=false){
     start();
@@ -63,7 +64,7 @@ static void overview(){
         tm remote{};
         gmtime_r(&shifted,&remote);
         char buf[32];
-        tft.fillRoundRect(6,y-29,308,58,9,card);
+        Outline::box(6,y-29,308,58,9,card);
         label(cities[id].name,78,y-9,mint,card);
         strftime(buf,sizeof buf,"%a %d %b",&remote);
         label(buf,78,y+10,TFT_WHITE,card);
@@ -113,6 +114,7 @@ Result touch(int x,int y){
     open();return Stay;
 }
 static void dayIcon(int x,int y,bool day,uint16_t paper){
+    constexpr uint16_t sky=0x77df;
     if(day){
         tft.fillCircle(x,y,5,0xff48);
         for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
@@ -128,8 +130,10 @@ static void dayIcon(int x,int y,bool day,uint16_t paper){
     }
 }
 void draw(bool banner){
+    constexpr uint16_t navy=0x0843,card=0x1929,mint=0x5756,sky=0x77df;
     load();
-    start();
+    clearCanvas(navy);
+    tft.setFreeFont(nullptr);tft.setTextSize(1);tft.setTextDatum(MC_DATUM);
     time_t epoch=time(nullptr);
     tm local{};
     localtime_r(&epoch,&local);

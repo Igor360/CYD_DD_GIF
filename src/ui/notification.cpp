@@ -1,3 +1,4 @@
+#include "outline.h"
 #include "../net/notification.h"
 #include "display_output.h"
 #include "note_font.h"
@@ -6,7 +7,7 @@
 namespace Notify {
 Queue queue;
 void draw(const Message &item){
-    constexpr uint16_t bg=0x0843,accent=0x77df;
+    constexpr uint16_t bg=Outline::base,accent=0xdefb;
     clearCanvas(bg);
     static NoteLayout::Cell cells[120];
     const bool verify=item.callback.enabled();
@@ -21,7 +22,7 @@ void draw(const Message &item){
                 if(rows[r]&(1<<b))tft.drawPixel(x+b,y+r,color);
         }
     };
-    constexpr uint16_t mint=0x5756,slate=0x1929,coral=0xfbac,muted=0x738e;
+    constexpr uint16_t mint=Outline::text,slate=Outline::card,coral=Outline::focus,muted=0x738e;
     tft.setFreeFont(nullptr);
     tft.setTextSize(1);
     tft.setTextDatum(MC_DATUM);
@@ -30,7 +31,7 @@ void draw(const Message &item){
         for(int i=0;i<2;i++){
             const int left=i?236:6;
             const bool enabled=i?pos<total:pos>1;
-            tft.fillRoundRect(left,3,78,33,8,slate);
+            Outline::box(left,3,78,33,8,slate);
             tft.setTextColor(enabled?accent:muted,slate);
             tft.drawString(i?"Next >":"< Prev",left+39,19,2);
         }
@@ -40,19 +41,19 @@ void draw(const Message &item){
     tft.setTextColor(verify?mint:accent,bg);
     tft.drawString(heading,160,19,2);
     printText(item.title,39,TFT_WHITE);
-    tft.fillRoundRect(4,62,312,116,10,slate);
+    Outline::box(4,62,312,116,10,slate);
     printText(item.message,65,0xdedb);
     if(verify){
-        tft.fillRoundRect(10,181,144,50,10,slate);
+        Outline::box(10,181,144,50,10,slate);
         tft.drawRoundRect(10,181,144,50,10,coral);
         tft.setTextColor(coral,slate);
         tft.drawString("Decline",82,206,4);
-        tft.fillRoundRect(166,181,144,50,10,mint);
-        tft.setTextColor(bg,mint);
+        Outline::box(166,181,144,50,10,Outline::focus,true);
+        tft.setTextColor(SettingsUI::darkLabel()?TFT_BLACK:mint,Outline::focus);
         tft.drawString("Confirm",238,206,4);
     }else{
-        tft.fillRoundRect(10,181,300,50,10,accent);
-        tft.setTextColor(bg,accent);
+        Outline::box(10,181,300,50,10,Outline::focus,true);
+        tft.setTextColor(SettingsUI::darkLabel()?TFT_BLACK:TFT_WHITE,Outline::focus);
         tft.drawString("Dismiss",160,206,4);
     }
     presentDisplay();

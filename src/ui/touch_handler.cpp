@@ -1,3 +1,5 @@
+#include "graphics_style.h"
+#include "panel_colors.h"
 #include "settings_layout.h"
 namespace SL=SettingsLayout;
 extern const char *VERSION_CHECK_URL;
@@ -33,8 +35,8 @@ extern const char *VERSION_CHECK_URL;
 // ---------------------------------------------------------------------------
 #include "../ui/display_output.h"
 
-extern bool       isWhiteTheme;
-extern int        themeMode;
+extern bool       menuLight;
+extern int        menuMode;
 extern uint16_t   blueLight;
 extern uint16_t   blueDark;
 extern uint16_t   yellowLight;
@@ -223,8 +225,14 @@ void handleTouch( int x, int y ) {
 
         case SETTINGS: {
             if(SL::back.hit(x,y)){currentState=CLOCK;lastSec=-1;break;}
+            if(SL::previousPage.hit(x,y)||SL::nextPage.hit(x,y)){
+                int step=SL::previousPage.hit(x,y)?-1:1;
+                SL::menuPage=(SL::menuPage+step+SL::menuPages)%SL::menuPages;
+                drawSettingsScreen();
+                return;
+            }
             for(int i=0;i<6;i++){
-                if(!SL::tile(i).hit(x,y))continue;
+                if(SL::menuItem(SL::menuPage,x,y)!=SL::configId(i))continue;
                 switch(i){
                     case 0: // WiFi Setup
                         currentState = WIFICONFIG;
@@ -928,82 +936,54 @@ void handleTouch( int x, int y ) {
             break;
         }
 
+        case PANEL_COLORS:
+            if(PanelColors::touch(x,y)){
+                currentState=GRAPHICSCONFIG;
+                forceClockRedraw=true;
+                lastSec=-1;
+                drawGraphicsScreen();
+            }
+            break;
+        case MENU_COLORS:
         case GRAPHICSCONFIG: {
-            // ... (Theme code stays the same) ...
-            if ( SL::theme(0).hit(x,y) ) {
-                themeMode = THEME_DARK;
-                isWhiteTheme = false;
-                prefs.begin( "sys", false );
-                prefs.putInt( "themeMode", themeMode );
-                prefs.putBool( "theme", isWhiteTheme );
-                prefs.end();
-                clearCanvas( getBgColor() );
+            const bool picker=currentState==MENU_COLORS;
+            if(picker && SL::back.hit(x,y)){
+                currentState=GRAPHICSCONFIG;
                 drawGraphicsScreen();
-
-                break;
+                return;
             }
-            if ( SL::theme(1).hit(x,y) ) {
-                themeMode = THEME_WHITE;
-                isWhiteTheme = true;
-                prefs.begin( "sys", false );
-                prefs.putInt( "themeMode", themeMode );
-                prefs.putBool( "theme", isWhiteTheme );
-                prefs.end();
-                clearCanvas( getBgColor() );
-                drawGraphicsScreen();
-
-                break;
-            }
-            if ( SL::theme(2).hit(x,y) ) {
-                themeMode = THEME_BLUE;
-                prefs.begin( "sys", false );
-                prefs.putInt( "themeMode", themeMode );
-                prefs.end();
-                fillGradientVertical( 0, 0, 320, 240, blueDark, blueLight );
-                drawGraphicsScreen();
-
-                break;
-            }
-            if ( SL::theme(3).hit(x,y) ) {
-                themeMode = THEME_YELLOW;
-                prefs.begin( "sys", false );
-                prefs.putInt( "themeMode", themeMode );
-                prefs.end();
-                fillGradientVertical( 0, 0, 320, 240, yellowDark, yellowLight );
-                drawGraphicsScreen();
-
-                break;
-            }
-
-            // === NEW INVERT BUTTON ===
-            if ( SL::theme(4).hit(x,y) ) {
-                log_d( "[INVERT] Toggle: %s -> %s", invertColors ? "TRUE" : "FALSE", !invertColors ? "TRUE" : "FALSE" );
-                invertColors = !invertColors;
-
-                bool prefOpened = prefs.begin( "sys", false );
-                if ( prefOpened ) {
-                    size_t written = prefs.putBool( "invertColors", invertColors );
-                    delay( 100 ); // Give extra time for the write to complete
-                    prefs.end();
-
-                    // VERIFY: Re-open and read back
-                    prefs.begin( "sys", true ); // read-only
-                    bool readBack = prefs.getBool( "invertColors", false );
-                    prefs.end();
-                    log_d( "[INVERT] Written: %u bytes, readback: %s, match: %d", ( unsigned )written, readBack ? "TRUE" : "FALSE", readBack == invertColors );
+            if(SL::help.hit(x,y)){
+                if(picker){
+                    currentState=PANEL_COLORS;
+                    PanelColors::open();
+                }else{
+                    currentState=MENU_COLORS;
+                    drawMenuColors();
                 }
+                return;
+            }
+            for(int i=0;i<(picker?GraphicsStyle::Count:GraphicsStyle::quickCount);++i){
+                if(!(picker?SL::swatch(i):SL::theme(i)).hit(x,y))continue;
+                const int next=GraphicsStyle::mode(i);
+                const bool inverted=i==GraphicsStyle::Invert;
+                if(next!=menuMode || inverted!=invertColors){
+                    menuMode=next;
+                    menuLight=menuMode==THEME_WHITE;
+                    invertColors=inverted;
+                    prefs.begin("sys",false);
+                    prefs.putInt("themeMode",menuMode);
+                    prefs.putBool("theme",menuLight);
+                    prefs.putBool("invertColors",invertColors);
+                    prefs.end();
 
-                // Apply the same inversion setting as startup.
-                // invertColors=false → panel.invertDisplay(false) = normal display
-                // invertColors=true  → panel.invertDisplay(true)  = inverted display
-                panel.invertDisplay( invertColors );
-                log_d( "[INVERT] Display SW inverted: %s", invertColors ? "TRUE" : "FALSE" );
-
-                drawGraphicsScreen();
-
-                break;
+                    forceClockRedraw=true;
+                    lastSec=-1;
+                }
+                if(picker)drawMenuColors();else drawGraphicsScreen();
+                return;
             }
 
+            if(picker)return;
             // === NEW BRIGHTNESS CONTROL (COMPACT) ===
             if ( SL::slider.hit(x,y) ) {
                 int newBrightness = map(constrain(x,100,260),100,260,0,255);
@@ -1062,6 +1042,7 @@ void handleTouch( int x, int y ) {
                 }
                 prefs.end();
                 panel.setRotation( displayFlipped ? 3 : 1 );
+                PanelColors::apply();
                 clearCanvas( getBgColor() );
                 drawGraphicsScreen();
 

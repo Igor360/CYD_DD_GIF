@@ -1,7 +1,7 @@
 {
-  "version": "3.0.12",
+  "version": "3.0.13",
   "download_url": "",
-  "changelog": "Animated alarm, timer and stopwatch faces, calendar tap shortcuts, hourly weather icons and day navigation in the forecast list.",
+  "changelog": "Calendar and Forecast tiles in Settings, with shared theme colors and rounded controls for calendars, weather and to-dos.",
   "min_version": "2.0.0",
   "force_update": false
 }

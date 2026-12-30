@@ -9,3 +9,11 @@ void presentBelowFaceNotice();
 void panelTest(bool throughCanvas);
 void stream332(const uint8_t *src, int count);
 void clearCanvas(uint16_t color);
+
+void beginTouchRipple(int x,int y);
+void updateTouchRipple(bool cancel);
+
+bool canvasIsNegative();
+
+
+void useNewYearPalette(bool light);

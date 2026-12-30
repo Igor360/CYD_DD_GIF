@@ -1,11 +1,12 @@
+#include "outline.h"
 #include "tap_guide.h"
 #include "display_output.h"
 #include <stdio.h>
 extern bool isDigitalClock;
 namespace TapGuide {
 namespace {
-constexpr uint16_t bg=0x0843, tile=0x1929, accent=0x5756, text=0xFFFF,
-                   hint=0xADFC, blue=0x65FF, selected=0x0249;
+constexpr uint16_t bg=Outline::base, tile=Outline::card, accent=Outline::focus, text=0xFFFF,
+                   hint=0xADFC, blue=0xdefb, selected=Outline::raised;
 struct Zone {int x,y,w,h; const char *name,*tip;};
 const Zone mapKeys[]={
     {6,32,145,36,"Temperature","Open the seven-day forecast."},
@@ -80,11 +81,11 @@ void draw(){
     tft.setFreeFont(nullptr);tft.setTextSize(1);tft.setTextDatum(MC_DATUM);
     if(page==menu){
         label("Tap guide",58,21,accent,bg);
-        tft.fillRoundRect(closeGuide.x,closeGuide.y,closeGuide.w,closeGuide.h,8,tile);
+        Outline::box(closeGuide.x,closeGuide.y,closeGuide.w,closeGuide.h,8,tile);
         label("Close",280,21,text,tile);
         for(int i=0;i<total;i++){
             const auto b=topic(i);
-            tft.fillRoundRect(b.x,b.y,b.w,b.h,8,tile);
+            Outline::box(b.x,b.y,b.w,b.h,8,tile);
             label(i?pages[i-1].title:"Dashboard map",b.x+b.w/2,b.y+b.h/2,i<2?accent:text,tile);
         }
         return;
@@ -96,8 +97,8 @@ void draw(){
         for(int i=0;i<8;i++){
             const auto &z=mapKeys[i];
             uint16_t fill=i==choice?selected:tile;
-            tft.fillRoundRect(z.x,z.y,z.w,z.h,5,fill);
-            if(i==choice)tft.drawRoundRect(z.x,z.y,z.w,z.h,5,accent);
+            Outline::box(z.x,z.y,z.w,z.h,5,fill);
+            if(i==choice)tft.drawRoundRect(z.x,z.y,z.w,z.h,7,accent);
             const char *name=!isDigitalClock&&i==4?"Clock style":z.name;
             label(name,z.x+z.w/2,z.y+z.h/2,i==choice?accent:text,fill);
         }
@@ -108,16 +109,16 @@ void draw(){
         const auto &p=pages[page-1];
         for(int i=0;i<4;i++){
             int y=33+41*i;
-            tft.fillRoundRect(6,y,308,37,5,tile);
+            Outline::box(6,y,308,37,5,tile);
             label(p.rows[i][0],62,y+18,blue,tile);
             label(p.rows[i][1],212,y+18,text,tile);
         }
     }
     for(int i=0;i<3;i++){
         int x=6+104*i;
-        uint16_t fill=i==0?accent:tile;
-        tft.fillRoundRect(x,202,100,34,6,fill);
-        label(i==0?"Topics":i==1?"Previous":"Next",x+50,219,i==0?bg:text,fill);
+        uint16_t fill=i==0?Outline::focus:tile;
+        Outline::box(x,202,100,34,6,fill,i==0);
+        label(i==0?"Topics":i==1?"Previous":"Next",x+50,219,i==0&&SettingsUI::darkLabel()?TFT_BLACK:text,fill);
     }
 }
 }

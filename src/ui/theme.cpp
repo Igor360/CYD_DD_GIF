@@ -1,4 +1,8 @@
 #include "theme.h"
+#include "../data/app_state.h"
+extern ScreenState currentState;
+extern bool menuLight;
+static bool onFace(){return currentState==CLOCK||currentState==DATE_CLOCK||currentState==SIMPLE_CLOCK;}
 #include "../util/constants.h"
 
 // ---------------------------------------------------------------------------
@@ -14,6 +18,7 @@ extern uint16_t yellowLight;
 // ---------------------------------------------------------------------------
 
 uint16_t getBgColor() {
+    if(!onFace())return menuLight?TFT_WHITE:TFT_BLACK;
     if ( themeMode == THEME_DARK ) {
         return isWhiteTheme ? TFT_WHITE : TFT_BLACK;
     }
@@ -24,12 +29,13 @@ uint16_t getBgColor() {
         return blueDark;    // BLUE - dark background
     }
     if ( themeMode == THEME_YELLOW ) {
-        return yellowDark;    // YELLOW - dark background
+        return yellowDark;
     }
     return TFT_BLACK;
 }
 
 uint16_t getTextColor() {
+    if(!onFace())return menuLight?TFT_BLACK:TFT_WHITE;
     if ( themeMode == THEME_DARK ) {
         return isWhiteTheme ? TFT_BLACK : TFT_WHITE;
     }
@@ -40,7 +46,7 @@ uint16_t getTextColor() {
         return blueLight;    // BLUE - light text
     }
     if ( themeMode == THEME_YELLOW ) {
-        return yellowLight;    // YELLOW - light text
+        return TFT_BLACK;     // Contrast against the yellow dashboard gradient
     }
     return TFT_WHITE;
 }

@@ -1,3 +1,6 @@
+#include "graphics_style.h"
+#include "outline.h"
+#include "ui_palette.h"
 #include "face_navigation.h"
 #include "settings_layout.h"
 #include "tap_guide.h"
@@ -24,8 +27,8 @@
 // Externs - defined in main.cpp
 // ---------------------------------------------------------------------------
 #include "../ui/display_output.h"
-extern bool     isWhiteTheme;
-extern int      themeMode;
+extern bool     menuLight;
+extern int      menuMode;
 extern uint16_t blueLight;
 extern uint16_t blueDark;
 extern uint16_t yellowLight;
@@ -134,11 +137,12 @@ String syncRegion();
 // without adding a delay, a background display task or a second screen buffer.
 template<class Surface>
 static void loadingBadge(Surface &surface,const char *message){
-    const uint16_t card=0x1929;
-    surface.fillRoundRect(52,98,216,44,12,card);
+    const uint16_t card=Outline::card;
+    surface.fillRoundRect(52,98,216,44,11,card);
+    surface.drawRoundRect(52,98,216,44,11,Outline::focus);
     surface.fillCircle(70,120,3,0x2370);
     surface.fillCircle(80,120,3,0x3613);
-    surface.fillCircle(90,120,3,0x5756);
+    surface.fillCircle(90,120,3,Outline::text);
     surface.setFreeFont(nullptr);
     surface.setTextSize(1);
     surface.setTextDatum(MC_DATUM);
@@ -160,51 +164,50 @@ void showBusy(const char *message){
 void drawSyncOverlay( const String &msg, bool okButton ) {
     // Overlay box — drawn on top of the Regional screen, no fillScreen
     const int bx = 50, by = 80, bw = 220, bh = 90;
-    tft.fillRoundRect( bx, by, bw, bh, 8, getBgColor() );
-    tft.drawRoundRect( bx, by, bw, bh, 8, TFT_CYAN );
+    tft.fillRoundRect( bx, by, bw, bh, 8, SettingsUI::panelColor() );
+    tft.drawRoundRect( bx, by, bw, bh, 8, SettingsUI::accent() );
     tft.setTextDatum( MC_DATUM );
     if ( okButton ) {
         // Error state — message near top, OK button below
         tft.setTextColor( TFT_RED );
         tft.drawString( msg, 160, 112, 2 );
-        tft.fillRoundRect( 110, 134, 100, 24, 4, TFT_CYAN );
-        tft.setTextColor( TFT_BLACK );
+        tft.fillRoundRect( 110, 134, 100, 24, 4, SettingsUI::accent() );
+        tft.setTextColor( SettingsUI::onAccent() );
         tft.drawString( "OK", 160, 146, 2 );
     }
     else {
         // In-progress or success — centred single line
-        tft.setTextColor( getTextColor() );
+        tft.setTextColor( SettingsUI::ink() );
         tft.drawString( msg, 160, 126, 2 );
     }
     presentDisplay();
 }
 
-void showWifiConnectingScreen( String ssid ) {
-    clearCanvas( getBgColor() );
-    tft.setTextColor( getTextColor() );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "Connecting to", 160, 80, 2 );
-    tft.setTextColor( TFT_SKYBLUE );
-    tft.drawString( ssid, 160, 110, 2 );
-    tft.setTextColor( getTextColor() );
-    tft.drawString( "Please wait...", 160, 150, 2 );
+static void statusCard(String title,String detail,bool error=false){
+    using namespace SettingsUI;
+    clearCanvas(base());
+    tft.setTextSize(1);
+    tft.setFreeFont(nullptr);
+    tft.setTextDatum(MC_DATUM);
+    Outline::box(10,60,300,120,14,panelColor());
+    const uint16_t c=error?0xf984:accent();
+    tft.fillRoundRect(138,75,44,4,2,c);
+    while(tft.textWidth(detail,2)>274 && detail.length())detail.remove(detail.length()-1);
+    tft.setTextColor(c,panelColor());
+    tft.drawString(title,160,109,4);
+    tft.setTextColor(ink(),panelColor());
+    tft.drawString(detail,160,148,2);
     presentDisplay();
 }
 
-void showWifiResultScreen( bool success ) {
-    clearCanvas( getBgColor() );
-    if ( success ) {
-        tft.setTextColor( TFT_GREEN );
-        tft.setTextDatum( MC_DATUM );
-        tft.drawString( "Connection Successful!", 160, 100, 2 );
-    }
-    else {
-        tft.setTextColor( TFT_RED );
-        tft.setTextDatum( MC_DATUM );
-        tft.drawString( "Connection FAILED", 160, 100, 2 );
-    }
-    presentDisplay();
-    delay( UI_SPLASH_DELAY_MS );
+void showWifiConnectingScreen(String ssid){
+    statusCard("Connecting",ssid);
+}
+
+void showWifiResultScreen(bool success){
+    statusCard(success?"Wi-Fi connected":"Wi-Fi failed",
+               success?"Connection successful":"Check network and password",!success);
+    delay(UI_SPLASH_DELAY_MS);
 }
 
 void scanWifiNetworks() {
@@ -329,38 +332,32 @@ void runTouchCalibration() {
     }
     prefs.end();
 
-    // --- Done ---
-    clearCanvas( BG );
-    tft.setTextColor( TFT_GREEN, BG );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "Calibration saved!", 160, 110, 2 );
-    tft.drawString( "Returning to settings...", 160, 135, 2 );
-    presentDisplay();
+    statusCard("Calibration saved","Returning to settings...");
     delay( 1500 );
 }
 
 void drawCoordInputScreen() {
-    uint16_t bg = getBgColor();
-    uint16_t txt = getTextColor();
+    uint16_t bg = SettingsUI::base();
+    uint16_t txt = SettingsUI::ink();
     clearCanvas( bg );
 
     tft.setTextDatum( MC_DATUM );
     tft.setTextColor( txt, bg );
     tft.drawString( "MANUAL COORDINATES", 160, 18, 2 );
 
-    uint16_t latBorderCol = !coordEditingLon ? TFT_SKYBLUE : TFT_DARKGREY;
-    uint16_t lonBorderCol =  coordEditingLon ? TFT_SKYBLUE : TFT_DARKGREY;
+    uint16_t latBorderCol = !coordEditingLon ? SettingsUI::accent() : TFT_DARKGREY;
+    uint16_t lonBorderCol =  coordEditingLon ? SettingsUI::accent() : TFT_DARKGREY;
     tft.setTextDatum( ML_DATUM );
-    tft.setTextColor( !coordEditingLon ? TFT_SKYBLUE : txt, bg );
+    tft.setTextColor( !coordEditingLon ? SettingsUI::accent() : txt, bg );
     tft.drawString( "Lat:", 5, 42, 2 );
     tft.drawRect( 40, 33, 120, 18, latBorderCol );
-    tft.setTextColor( !coordEditingLon ? TFT_SKYBLUE : txt, bg );
+    tft.setTextColor( !coordEditingLon ? SettingsUI::accent() : txt, bg );
     tft.drawString( coordLatBuffer, 44, 43, 1 );
 
-    tft.setTextColor( coordEditingLon ? TFT_SKYBLUE : txt, bg );
+    tft.setTextColor( coordEditingLon ? SettingsUI::accent() : txt, bg );
     tft.drawString( "Lon:", 175, 42, 2 );
     tft.drawRect( 210, 33, 105, 18, lonBorderCol );
-    tft.setTextColor( coordEditingLon ? TFT_SKYBLUE : txt, bg );
+    tft.setTextColor( coordEditingLon ? SettingsUI::accent() : txt, bg );
     tft.drawString( coordLonBuffer, 214, 43, 1 );
 
     tft.setFreeFont( &FreeSans9pt7b );
@@ -371,8 +368,8 @@ void drawCoordInputScreen() {
         for ( int i = 0; i < len; i++ ) {
             int btnX = i * 29 + 2;
             int btnY = 65 + r * 30;
-            tft.drawRect( btnX, btnY, 26, 26, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
-            tft.setTextColor( isWhiteTheme ? TFT_BLACK : TFT_WHITE );
+            tft.drawRoundRect( btnX, btnY, 26, 26, 4, Outline::line );
+            tft.setTextColor( menuLight ? TFT_BLACK : TFT_WHITE );
             tft.drawString( String( rows[ r ][ i ] ), btnX + 13, btnY + 15 );
         }
     }
@@ -383,72 +380,50 @@ void drawCoordInputScreen() {
     int by = 165;
     int bh = 35;
 
-    tft.setTextColor( isWhiteTheme ? TFT_BLACK : TFT_WHITE );
-    tft.drawRect( 5, by, bw - 5, bh, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
+    tft.setTextColor( menuLight ? TFT_BLACK : TFT_WHITE );
+    tft.drawRoundRect( 5, by, bw - 5, bh, 4, Outline::line );
     tft.drawString( "DEL", 5 + ( bw - 5 ) / 2, by + 18 );
 
-    tft.setTextColor( TFT_SKYBLUE );
-    tft.drawRect( bw + 5, by, bw - 5, bh, TFT_SKYBLUE );
+    tft.setTextColor( SettingsUI::accent() );
+    tft.drawRoundRect( bw + 5, by, bw - 5, bh, 4, SettingsUI::ink() );
     tft.drawString( !coordEditingLon ? "LON >" : "< LAT", bw + 5 + ( bw - 5 ) / 2, by + 18 );
 
-    tft.setTextColor( TFT_GREEN );
-    tft.drawRect( 2 * bw + 5, by, bw - 5, bh, TFT_GREEN );
+    tft.setTextColor(SettingsUI::onAccent(),SettingsUI::accent());
+    Outline::box(2 * bw + 5, by, bw - 5, bh, 8, SettingsUI::accent());
     tft.drawString( "SAVE", 2 * bw + 5 + ( bw - 5 ) / 2, by + 18 );
 
-    tft.setTextColor( TFT_ORANGE );
-    tft.drawRect( 3 * bw + 5, by, bw - 5, bh, TFT_ORANGE );
+    tft.setTextColor( SettingsUI::ink() );
+    tft.drawRoundRect( 3 * bw + 5, by, bw - 5, bh, 4, SettingsUI::ink() );
     tft.drawString( "BACK", 3 * bw + 5 + ( bw - 5 ) / 2, by + 18 );
 
-    tft.setTextColor( isWhiteTheme ? TFT_BLACK : TFT_WHITE );
+    tft.setTextColor( menuLight ? TFT_BLACK : TFT_WHITE );
 }
 
-void drawCountryLookupConfirm() {
-    clearCanvas( getBgColor() );
-    tft.setTextColor( getTextColor() );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "COUNTRY FOUND", 160, 30, 4 );
-
-    tft.setTextDatum( ML_DATUM );
-    tft.drawString( "Country", 40, 80, 2 );
-    tft.setTextColor( TFT_SKYBLUE );
-    tft.drawString( lookupCountry, 40, 100, 2 );
-    tft.setTextColor( getTextColor() );
-    tft.drawString( "Status", 40, 140, 2 );
-    tft.setTextColor( TFT_GREEN );
-    tft.drawString( "CONFIRMED", 40, 160, 2 );
-
-    tft.setTextDatum( MC_DATUM );
-    tft.drawRoundRect( 40, 205, 105, 30, 6, TFT_GREEN );
-    tft.drawString( "NEXT", 92, 220, 2 );
-    tft.drawRoundRect( 155, 205, 105, 30, 6, TFT_RED );
-    tft.drawString( "Back", 207, 220, 2 );
+static void lookupCard(bool city){
+    using namespace SettingsUI;
+    clearCanvas(base());
+    tft.setFreeFont(nullptr);
+    tft.setTextSize(1);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(ink(),base());
+    tft.drawString(city?"City found":"Country found",160,29,4);
+    Outline::box(10,56,300,130,14,panelColor());
+    tft.setTextColor(accent(),panelColor());
+    tft.drawString("Confirmed",160,80,2);
+    String name=city?lookupCity:lookupCountry;
+    while(name.length() && tft.textWidth(name,2)>274)name.remove(name.length()-1);
+    tft.setTextColor(ink(),panelColor());
+    tft.drawString(name,160,116,tft.textWidth(name,4)>274?2:4);
+    if(city)tft.drawString(lookupTimezone,160,156,2);
+    Outline::box(40,205,105,30,9,accent());
+    tft.setTextColor(onAccent(),accent());
+    tft.drawString(city?"Save":"Next",92,220,2);
+    Outline::box(155,205,105,30,9,panelColor());
+    tft.setTextColor(ink(),panelColor());
+    tft.drawString("Back",207,220,2);
 }
-
-void drawCityLookupConfirm() {
-    clearCanvas( getBgColor() );
-    tft.setTextColor( getTextColor() );
-    tft.setTextDatum( MC_DATUM );
-    tft.drawString( "CITY FOUND", 160, 30, 4 );
-
-    tft.setTextDatum( ML_DATUM );
-    tft.drawString( "City", 40, 80, 2 );
-    tft.setTextColor( TFT_SKYBLUE );
-    tft.drawString( lookupCity, 40, 100, 2 );
-    tft.setTextColor( getTextColor() );
-    tft.drawString( "Timezone", 40, 130, 2 );
-    tft.setTextColor( TFT_SKYBLUE );
-    tft.drawString( lookupTimezone, 40, 150, 2 );
-    tft.setTextColor( getTextColor() );
-    tft.drawString( "Status", 40, 180, 2 );
-    tft.setTextColor( TFT_GREEN );
-    tft.drawString( "CONFIRMED", 40, 200, 2 );
-
-    tft.setTextDatum( MC_DATUM );
-    tft.drawRoundRect( 40, 205, 105, 30, 6, TFT_GREEN );
-    tft.drawString( "SAVE", 92, 220, 2 );
-    tft.drawRoundRect( 155, 205, 105, 30, 6, TFT_RED );
-    tft.drawString( "Back", 207, 220, 2 );
-}
+void drawCountryLookupConfirm(){lookupCard(false);}
+void drawCityLookupConfirm(){lookupCard(true);}
 
 void drawCustomCountryInput() {
     clearCanvas( getBgColor() );
@@ -457,7 +432,7 @@ void drawCustomCountryInput() {
     tft.setFreeFont( &FreeSansBold12pt7b );
     tft.drawString( "Enter Country Name", 160, 20 );
 
-    tft.drawRect( 10, 40, 300, 30, isWhiteTheme ? TFT_BLACK : TFT_WHITE );
+    tft.drawRoundRect( 10, 40, 300, 30, 4, Outline::line );
     tft.setFreeFont( &FreeSans9pt7b );
     tft.setTextDatum( ML_DATUM );
     tft.drawString( customCountryInput, 20, 55 );
@@ -477,7 +452,7 @@ void drawCustomCountryInput() {
         for ( int i = 0; i < len; i++ ) {
             int btnX = i * 29 + 2;
             int btnY = 80 + r * 30;
-            tft.drawRect( btnX, btnY, 26, 26, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
+            tft.drawRoundRect( btnX, btnY, 26, 26, 4, Outline::line );
             char ch = rows[ r ][ i ];
             if ( keyboardShift && !keyboardNumbers ) {
                 ch = toupper( ch );
@@ -486,44 +461,39 @@ void drawCustomCountryInput() {
         }
     }
 
-    tft.drawRect( 2, 170, 316, 25, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
+    tft.drawRoundRect( 2, 170, 316, 25, 4, Outline::line );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "Space", 160, 183 );
 
     int bw = 64;
     int by = 198;
     int bh = 35;
-    tft.setTextColor( isWhiteTheme ? TFT_BLACK : TFT_WHITE );
+    tft.setTextColor( menuLight ? TFT_BLACK : TFT_WHITE );
 
-    tft.drawRect( 0 * bw + 2, by, bw - 4, bh, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
+    tft.drawRoundRect( 0 * bw + 2, by, bw - 4, bh, 4, Outline::line );
     tft.drawString( "Shift", 0 * bw + bw / 2, by + 18 );
 
-    tft.drawRect( 1 * bw + 2, by, bw - 4, bh, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
+    tft.drawRoundRect( 1 * bw + 2, by, bw - 4, bh, 4, Outline::line );
     tft.drawString( "123", 1 * bw + bw / 2, by + 18 );
 
-    tft.drawRect( 2 * bw + 2, by, bw - 4, bh, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
+    tft.drawRoundRect( 2 * bw + 2, by, bw - 4, bh, 4, Outline::line );
     tft.drawString( "Del", 2 * bw + bw / 2, by + 18 );
 
-    tft.setTextColor( TFT_GREEN );
-    tft.drawRect( 3 * bw + 2, by, bw - 4, bh, TFT_GREEN );
+    tft.setTextColor(SettingsUI::onAccent(),SettingsUI::accent());
+    Outline::box(3 * bw + 2, by, bw - 4, bh, 8, SettingsUI::accent());
     tft.drawString( "SRCH", 3 * bw + bw / 2, by + 18 );
 
-    tft.setTextColor( TFT_ORANGE );
-    tft.drawRect( 4 * bw + 2, by, bw - 4, bh, TFT_ORANGE );
+    tft.setTextColor( getTextColor() );
+    tft.drawRoundRect( 4 * bw + 2, by, bw - 4, bh, 4, getTextColor() );
     tft.drawString( "BACK", 4 * bw + bw / 2, by + 18 );
 
-    tft.setTextColor( isWhiteTheme ? TFT_BLACK : TFT_WHITE );
+    tft.setTextColor( menuLight ? TFT_BLACK : TFT_WHITE );
 }
 
 // ---------------------------------------------------------------------------
 
 namespace SettingsUI {
 using namespace SettingsLayout;
-static bool light(){return themeMode==THEME_WHITE;}
-static uint16_t base(){return light()?0xef7f:themeMode==THEME_BLUE?0x0086:0x0843;}
-static uint16_t panelColor(){return light()?0xffff:themeMode==THEME_BLUE?0x11ce:0x1929;}
-static uint16_t ink(){return light()?0x1085:0xffff;}
-static uint16_t accent(){return themeMode==THEME_YELLOW?0xff48:light()?0x0333:0x5756;}
 static void text(String s,int x,int y,uint16_t fg,uint16_t bg,int font=2,int limit=0){
     if(limit && tft.textWidth(s,font)>limit){
         while(s.length() && tft.textWidth(s+"...",font)>limit)s.remove(s.length()-1);
@@ -533,9 +503,15 @@ static void text(String s,int x,int y,uint16_t fg,uint16_t bg,int font=2,int lim
     tft.drawString(s,x,y,font);
 }
 static void button(Box b,String title,bool selected=false){
-    uint16_t bg=selected?accent():panelColor();
-    tft.fillRoundRect(b.x,b.y,b.w,b.h,8,bg);
-    text(title,b.x+b.w/2,b.y+b.h/2,selected?(light()?0xffff:0x0843):ink(),bg,2,b.w-6);
+    uint16_t bg=selected?(light()?0xdefb:accent()):panelColor();
+    if(warm() && selected){
+        bg=berry;
+        Outline::box(b.x,b.y,b.w,b.h,12,bg);
+        text(title,b.x+b.w/2,b.y+b.h/2,ink(),bg,2,b.w-6);
+        return;
+    }
+    Outline::box(b.x,b.y,b.w,b.h,8,bg,selected);
+    text(title,b.x+b.w/2,b.y+b.h/2,selected&&!light()?onAccent():ink(),bg,2,b.w-6);
 }
 static void header(const char *title){
     clearCanvas(base());
@@ -544,7 +520,7 @@ static void header(const char *title){
     text(title,160,22,ink(),base(),4);
 }
 static void row(int y,const char *name,String value){
-    tft.fillRoundRect(6,y,308,40,8,panelColor());
+    Outline::box(6,y,308,40,8,panelColor());
     text(name,57,y+20,ink(),panelColor());
     text(value,206,y+20,accent(),panelColor(),2,202);
 }
@@ -577,44 +553,67 @@ static void symbol(int id,int x,int y,uint16_t c){
     }
 }
 }
+int SettingsLayout::menuPage=0;
 void drawSettingsScreen(){
     using namespace SettingsUI;
-    header("Settings");
+    header("");
+    button(previousPage,"<");
+    button(nextPage,">");
+    text(String(menuPage+1)+" / 4",160,22,ink(),base());
     button(help,"Guide");
     const char *names[]={"Watch Faces","World Time","Alarm","Timer","Stopwatch",
-                         "Wi-Fi","Weather","Forecast","Regional","Graphics","Firmware","Calibrate"};
-    for(int i=0;i<12;i++){
-        auto b=grid(i);
-        int x=b.x+50,y=b.y+15;
-        tft.fillRoundRect(b.x,b.y,b.w,b.h,8,panelColor());
+                         "Wi-Fi","Weather","Forecast","Calendar","Regional","Graphics","Firmware","Calibrate"};
+    const char *hint[]={"Choose your clock","Saved cities","Daily alarms","Countdown and presets",
+        "Time and splits","Network setup","Location and units","Hourly and daily","Events and notes",
+        "City and time zone","Colors and brightness","Version and updates","Touch alignment"};
+    for(int row=0;row<4;row++){
+        int i=items[menuPage][row];
+        if(i<0)break;
+        auto b=menuRow(menuPage,row);
+        int x=27,y=b.y+b.h/2;
+        const uint16_t surface=panelColor();
+        const uint16_t secondary=light()?0x528a:0xb596;
+        const uint16_t glyph=warm()?ink():accent();
+        Outline::box(b.x,b.y,b.w,b.h,10,surface);
         if(i==0){
-            tft.drawRoundRect(x-8,y-8,17,17,4,accent());
-            tft.drawFastVLine(x,y-4,5,accent());
-            tft.drawFastHLine(x,y,5,accent());
-            tft.fillRect(x-4,y-11,9,2,accent());
-            tft.fillRect(x-4,y+10,9,2,accent());
-        }else if(i==1)symbol(2,x,y,accent());
-        else if(i<5)TimeTools::icon(i-2,x,y,accent());
+            tft.drawRoundRect(x-8,y-8,17,17,4,glyph);
+            tft.drawFastVLine(x,y-4,5,glyph);
+            tft.drawFastHLine(x,y,5,glyph);
+            tft.fillRect(x-4,y-11,9,2,glyph);
+            tft.fillRect(x-4,y+10,9,2,glyph);
+        }else if(i==1)symbol(2,x,y,glyph);
+        else if(i<5)TimeTools::icon(i-2,x,y,glyph);
         else if(i==7){
             tft.fillCircle(x-3,y-4,6,ink());
             tft.fillCircle(x+4,y-2,5,ink());
             tft.fillRoundRect(x-12,y-3,24,7,3,ink());
             for(int dx=-6;dx<=6;dx+=6){
-                tft.drawLine(x+dx+1,y+6,x+dx-1,y+10,accent());
-                tft.drawLine(x+dx+2,y+6,x+dx,y+10,accent());
+                tft.drawLine(x+dx+1,y+6,x+dx-1,y+10,glyph);
+                tft.drawLine(x+dx+2,y+6,x+dx,y+10,glyph);
             }
         }else if(i==8){
-            tft.drawCircle(x,y-3,7,accent());tft.fillCircle(x,y-3,2,accent());
-            tft.drawLine(x-6,y+1,x,y+10,accent());tft.drawLine(x+6,y+1,x,y+10,accent());
-        }else symbol(i<7?i-5:i-6,x,y,accent());
-        text(names[i],x,b.y+36,ink(),panelColor(),2,96);
+            tft.drawRoundRect(x-11,y-9,23,20,4,glyph);
+            tft.drawFastHLine(x-10,y-4,21,glyph);
+            for(int dx=-6;dx<=6;dx+=12)tft.fillRect(x+dx-1,y-11,3,5,glyph);
+            for(int j=0;j<6;j++)tft.fillRect(x-7+j%3*6,y-1+j/3*5,3,3,j==4?glyph:ink());
+        }else if(i==9){
+            tft.drawCircle(x,y-3,7,glyph);tft.fillCircle(x,y-3,2,glyph);
+            tft.drawLine(x-6,y+1,x,y+10,glyph);tft.drawLine(x+6,y+1,x,y+10,glyph);
+        }else symbol(i<7?i-5:i-7,x,y,glyph);
+        tft.setTextDatum(ML_DATUM);
+        text(names[i],56,y-9,ink(),surface,2);
+        text(hint[i],56,y+10,secondary,surface,2);
+        tft.setTextDatum(MC_DATUM);
+        tft.drawLine(288,y-5,293,y,secondary);
+        tft.drawLine(293,y,288,y+5,secondary);
     }
 }
 // Paint above both GIF regions. The next full sprite transfer restores the clock.
 void showFaceInstalled(const char *name){
-    const uint16_t bg=0x0249, mint=0x5756;
-    panel.fillRect(0,0,320,faceNoticeHeight,0x0843);
-    panel.fillRoundRect(26,6,268,44,10,bg);
+    const uint16_t bg=Outline::card, mint=Outline::focus;
+    panel.fillRect(0,0,320,faceNoticeHeight,Outline::base);
+    panel.fillRoundRect(26,6,268,44,11,bg);
+    panel.drawRoundRect(26,6,268,44,11,mint);
     panel.drawLine(39,30,44,35,mint);
     panel.drawLine(44,35,54,24,mint);
     panel.setFreeFont(nullptr);
@@ -639,6 +638,7 @@ void drawWatchFaces(int page,int selected,bool failed){
 void drawWeatherScreen(){
     using namespace SettingsUI;
     header("Weather");
+    symbol(1,272,21,accent());
     text(cityName.length()?cityName:String("Set city in Regional"),160,52,accent(),base(),2,300);
     const char *labels[]={"Temperature","Wind","Pressure"};
     const char *units[]={"C","F","km/h","mph","hPa","inHg"};
@@ -647,9 +647,10 @@ void drawWeatherScreen(){
         text(labels[i],56+104*i,76,ink(),base());
         for(int j=0;j<2;j++)button(unit(i*2+j),units[i*2+j],selected[i]==j);
     }
-    text(String(lat,4)+", "+String(lon,4),113,144,ink(),base(),2,202);
+    Outline::box(6,128,214,33,8,panelColor());
+    text(String(lat,4)+", "+String(lon,4),113,144,ink(),panelColor(),2,202);
     button(coords,"Edit");
-    tft.fillRoundRect(6,167,308,68,10,panelColor());
+    Outline::box(6,167,308,68,10,panelColor());
     if(WiFi.status()==WL_CONNECTED){
         text(String("http://")+WiFi.localIP().toString(),160,181,ink(),panelColor());
         text(String("Web code   ")+clockWebCode(),160,202,accent(),panelColor());
@@ -715,7 +716,7 @@ void drawCustomCityInput() {
     tft.drawString( "Enter City Name", 160, 20 );
 
     // Input field - same design as WiFi keyboard
-    tft.drawRect( 10, 40, 300, 30, isWhiteTheme ? TFT_BLACK : TFT_WHITE );
+    tft.drawRoundRect( 10, 40, 300, 30, 4, Outline::line );
     tft.setFreeFont( &FreeSans9pt7b );
     tft.setTextDatum( ML_DATUM );
     tft.drawString( customCityInput, 20, 55 );
@@ -737,7 +738,7 @@ void drawCustomCityInput() {
             int btnX = i * 29 + 2;
             int btnY = 80 + r * 30;
             // Smaller squares, theme-appropriate colours (matching WiFi keyboard)
-            tft.drawRect( btnX, btnY, 26, 26, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
+            tft.drawRoundRect( btnX, btnY, 26, 26, 4, Outline::line );
             char ch = rows[ r ][ i ];
             if ( keyboardShift && !keyboardNumbers ) {
                 ch = toupper( ch );
@@ -747,7 +748,7 @@ void drawCustomCityInput() {
     }
 
     // Space bar
-    tft.drawRect( 2, 170, 316, 25, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
+    tft.drawRoundRect( 2, 170, 316, 25, 4, Outline::line );
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "Space", 160, 183 );
 
@@ -755,31 +756,31 @@ void drawCustomCityInput() {
     int bw = 64;
     int by = 198;
     int bh = 35;
-    tft.setTextColor( isWhiteTheme ? TFT_BLACK : TFT_WHITE );
+    tft.setTextColor( menuLight ? TFT_BLACK : TFT_WHITE );
 
     // 1. Shift/CAP
-    tft.drawRect( 0 * bw + 2, by, bw - 4, bh, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
+    tft.drawRoundRect( 0 * bw + 2, by, bw - 4, bh, 4, Outline::line );
     tft.drawString( "Shift", 0 * bw + bw / 2, by + 18 );
 
     // 2. 123
-    tft.drawRect( 1 * bw + 2, by, bw - 4, bh, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
+    tft.drawRoundRect( 1 * bw + 2, by, bw - 4, bh, 4, Outline::line );
     tft.drawString( "123", 1 * bw + bw / 2, by + 18 );
 
     // 3. Del
-    tft.drawRect( 2 * bw + 2, by, bw - 4, bh, isWhiteTheme ? TFT_DARKGREY : TFT_WHITE );
+    tft.drawRoundRect( 2 * bw + 2, by, bw - 4, bh, 4, Outline::line );
     tft.drawString( "Del", 2 * bw + bw / 2, by + 18 );
 
-    // 4. LOOKUP (Green - city-specific)
-    tft.setTextColor( TFT_GREEN );
-    tft.drawRect( 3 * bw + 2, by, bw - 4, bh, TFT_GREEN );
+    // 4. City lookup
+    tft.setTextColor(SettingsUI::onAccent(),SettingsUI::accent());
+    Outline::box(3 * bw + 2, by, bw - 4, bh, 8, SettingsUI::accent());
     tft.drawString( "SRCH", 3 * bw + bw / 2, by + 18 );
 
     // 5. BACK (Red/orange - city-specific)
-    tft.setTextColor( TFT_ORANGE );
-    tft.drawRect( 4 * bw + 2, by, bw - 4, bh, TFT_ORANGE );
+    tft.setTextColor( getTextColor() );
+    tft.drawRoundRect( 4 * bw + 2, by, bw - 4, bh, 4, getTextColor() );
     tft.drawString( "BACK", 4 * bw + bw / 2, by + 18 );
 
-    tft.setTextColor( isWhiteTheme ? TFT_BLACK : TFT_WHITE ); // Reset colour
+    tft.setTextColor( menuLight ? TFT_BLACK : TFT_WHITE ); // Reset colour
 }
 
 extern const char *VERSION_CHECK_URL;
@@ -793,17 +794,37 @@ void drawFirmwareScreen(){
     button(installMode(1),"Manual",otaInstallMode==1);
     button(action,updateAvailable?"Install update":*VERSION_CHECK_URL?"Check now":"OTA disabled",updateAvailable||*VERSION_CHECK_URL);
 }
+void drawMenuColors(){
+    using namespace SettingsUI;
+    header("Colors");
+    button(help,"Panel");
+    const int selected=GraphicsStyle::choice(menuMode,invertColors);
+    const uint16_t sample[]={0xfc03,0xffff,0xfe60,0x867f,0x459f,0x46f5,0xb49f,0xfa92,0xfb49,0xb7e6,0x07df,0xde5f,0xfa08,0x1f26,0x441f,0xffff};
+    static_assert(sizeof(sample)/sizeof(sample[0])==GraphicsStyle::Count,"Missing color preview");
+    for(int i=0;i<GraphicsStyle::Count;i++){
+        auto b=swatch(i);
+        button(b,GraphicsStyle::names[i],i==selected);
+        if(i==selected)tft.drawRoundRect(b.x,b.y,b.w,b.h,8,ink());
+        else tft.fillRoundRect(b.x+24,b.y+35,26,4,2,sample[i]);
+    }
+}
 void drawGraphicsScreen(){
     using namespace SettingsUI;
     header("Graphics");
-    const char *names[]={"Dark","Light","Blue","Gold","Invert"};
-    for(int i=0;i<5;i++)button(theme(i),names[i],i==4?invertColors:themeMode==i);
-    text("Brightness",49,98,ink(),base());
+    button(help,"Colors");
+
+    const int selected=GraphicsStyle::choice(menuMode,invertColors);
+    for(int i=0;i<GraphicsStyle::quickCount;i++){
+        auto b=theme(i);
+        button(b,GraphicsStyle::names[i],i==selected);
+        if(i==selected)tft.fillRoundRect(b.x+24,b.y+b.h-4,26,3,1,SettingsUI::darkLabel()?TFT_BLACK:ink());
+    }
+    text("Brightness",49,118,ink(),base());
     int width=brightness*160/255;
-    tft.fillRoundRect(100,95,160,6,3,panelColor());
-    if(width)tft.fillRect(100,96,width,4,accent());
-    tft.fillCircle(100+width,98,7,accent());
-    text(String(brightness*100/255)+"%",291,98,ink(),base());
+    tft.fillRoundRect(100,115,160,6,3,panelColor());
+    if(width)tft.fillRect(100,116,width,4,accent());
+    tft.fillCircle(100+width,118,7,accent());
+    text(String(brightness*100/255)+"%",291,118,ink(),base());
     button(toggle(0),isDigitalClock?"Digital":"Analog");
     button(toggle(1),displayFlipped?"Flipped":"Normal");
     button(toggle(2),autoDimEnabled?"Dim on":"Dim off",autoDimEnabled);
@@ -818,14 +839,14 @@ void drawGraphicsScreen(){
 }
 
 namespace WifiUI {
-static uint16_t surface() { return getBgColor()==TFT_WHITE ? 0xDEFB : 0x21AA; }
+static uint16_t surface() { return getBgColor()==TFT_WHITE ? 0xFFFF : Outline::raised; }
 static uint16_t ink() { return getBgColor()==TFT_WHITE ? TFT_BLACK : TFT_WHITE; }
-static const uint16_t mint=0x4F39;
+static uint16_t primary(){return SettingsUI::accent();}
 static void tile(Box b,const String &label,bool active=false) {
-    uint16_t bg=active?mint:surface();
-    tft.fillRoundRect(b.x,b.y,b.w,b.h,5,bg);
+    uint16_t bg=active?primary():surface();
+    Outline::box(b.x,b.y,b.w,b.h,5,bg,active);
     tft.setTextDatum(MC_DATUM);
-    tft.setTextColor(active?TFT_BLACK:ink(),bg);
+    tft.setTextColor(active?(SettingsUI::darkLabel()?TFT_BLACK:TFT_WHITE):ink(),bg);
     tft.drawString(label,b.x+b.w/2,b.y+b.h/2,2);
 }
 static String shorten(String s,int width) {
@@ -841,7 +862,7 @@ static void header(const String &title,const String &detail) {
     tft.setTextColor(getTextColor(),getBgColor());
     tft.drawString(title,9,17,2);
     tft.setTextDatum(MR_DATUM);
-    tft.setTextColor(getBgColor()==TFT_WHITE ? TFT_DARKGREY : mint,getBgColor());
+    tft.setTextColor(getBgColor()==TFT_WHITE ? TFT_DARKGREY : TFT_WHITE,getBgColor());
     tft.drawString(shorten(detail,165),311,17,2);
 }
 }
@@ -854,10 +875,10 @@ void drawInitialSetup() {
         if(r!=5 && i>=wifiCount) continue;
         Box b=network(r);
         bool other=r==5;
-        uint16_t bg=other?mint:surface();
-        tft.fillRoundRect(b.x,b.y,b.w,b.h,5,bg);
+        uint16_t bg=other?WifiUI::primary():surface();
+        Outline::box(b.x,b.y,b.w,b.h,5,bg,other);
         tft.setTextDatum(ML_DATUM);
-        tft.setTextColor(other?TFT_BLACK:ink(),bg);
+        tft.setTextColor(other?(SettingsUI::darkLabel()?TFT_BLACK:TFT_WHITE):ink(),bg);
         tft.drawString(other?String("+  Other network"):shorten(wifiSSIDs[i],208),16,b.y+14,2);
         if(!other) tft.drawString(">",235,b.y+14,2);
     }
@@ -876,7 +897,7 @@ void updateKeyboardText() {
     bool pass=currentState==KEYBOARD;
     int width=pass?236:308;
     tft.setFreeFont(nullptr);
-    tft.fillRoundRect(6,36,width,32,6,surface());
+    Outline::box(6,36,width,32,6,surface());
     String text;
     if(pass && !showPassword) {
         for(unsigned i=0;i<passwordBuffer.length();i++) text+='*';

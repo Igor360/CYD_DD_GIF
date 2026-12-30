@@ -10,8 +10,6 @@ static bool ready(){
     if(!opened)opened=store.begin("clocknotes",false);
     return opened;
 }
-bool swapFlag(){return !ready() || store.getBool("flagBgr",true);}
-bool toggleFlag(){return ready() && store.putBool("flagBgr",!swapFlag())==1;}
 bool read(int slot,Item &item){
     if(slot<0 || slot>=capacity || !ready())return false;
     char key[]={'n',char('0'+slot),0};

@@ -4,7 +4,7 @@ int Preferences::value=0,Preferences::writes=0;
 bool Preferences::available=true;
 int main(){
     assert(WatchChoice::load()==FaceNavigation::dashboard);
-    for(int id=-2;id<=17;++id){
+    for(int id=-3;id<=18;++id){
         assert(WatchChoice::save(id));
         assert(WatchChoice::load()==id);
         int writes=Preferences::writes;

@@ -4,8 +4,8 @@
 #include <cassert>
 using namespace FaceNavigation;
 int main(){
-    static_assert(count==20 && pages==3,"Keep all watch faces available");
-    for(int id=dashboard;id<=17;++id){
+    static_assert(count==22 && pages==3,"Keep all watch faces available");
+    for(int id=lightDashboard;id<=18;++id){
         int i=indexOf(id);
         assert(faces[i].id==id && faces[i].name[0]);
         auto b=SettingsLayout::faceTile(i%perPage);
@@ -29,6 +29,7 @@ int main(){
     assert(!calendarHit(MatrixClock::combinedFace,202,63,false));
     assert(!calendarHit(ModernClock::outlook,90,112,false));
     assert(validated(100)==dashboard);
+    assert(cityHit(lightDashboard,230,211,false));
     assert(cityHit(dashboard,230,211,false));
     assert(!cityHit(dashboard,270,211,false));
     assert(!cityHit(dashboard,230,193,false));

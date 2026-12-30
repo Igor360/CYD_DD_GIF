@@ -8,7 +8,7 @@ A "desk ornament" using the infamous Cheap Yellow Display to show time, date, mo
 
 ## Supported display
 
-Version **3.0.12** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
+Version **3.0.13** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
 
 The project uses TFT_eSPI with `ST7789_DRIVER`, RGB color order and a 20 MHz HSPI display clock. The native panel size is 240 × 320 pixels. The firmware rotates it to **320 × 240 landscape**. Keep the native width and height in [include/User_Setup.h](include/User_Setup.h). PlatformIO loads this file for both the firmware and TFT_eSPI.
 
@@ -65,6 +65,26 @@ Or, tap "Other" and enter the SSID and password of the network.
 
 The dashboard Wi-Fi icon shows signal strength with one to three lit arcs. A red slash means disconnected. Tap the gear at the bottom right for Settings.
 
+## Panel color check
+
+Open **Settings → Graphics → Colors → Panel**. Start with **Neutral**. Tap **Next** to cycle the four RGB/BGR and inversion combinations. Look for a black background with red, green, blue and yellow in that order. If red and blue are reversed on RGB / Off, try BGR / Off. Tap the swatches to cycle through nine pages of four reference colors, including white on page 2.
+
+Use the left and right arrows to select Neutral, Warm, Cool, Red, Green, Blue, Amber, Cyan or Violet. Each tone keeps the chosen hardware setting, giving 36 combinations. Neutral preserves the original colors. The eight optional software tones affect the shared display canvas and GIFs, including watch faces. Black stays black with correct hardware calibration. Direct panel drawings can bypass software tones.
+
+**Save** stores the combination. **Cancel** or inactivity restores the previous profile. The original four settings retain their IDs. Menu accents remain independent.
+
+## Display styles
+
+Choose **Settings → Graphics** for Dark, Light, Yellow, Invert, Ocean, Mint, Violet or Rose. Open **Colors** to see all 16 choices, including Coral, Lime, Aqua, Lilac, Red, Green, Blue and White. White uses white accents on dark menus. Light uses a pale background. Tap a color to apply and save it. These styles apply to menus independently of your saved watch face. Invert uses software on themed menu screens.
+
+Choose **Settings → Watch Faces → Dashboard** for the black 3.0.12 dashboard or **Light Dashboard** for a white background. Both use the same layout and controls. Switching menu styles leaves all 22 watch faces and GIF colors alone.
+
+Choose **Settings → Watch Faces → New Year Light** for a white countdown face with copper lettering, falling snow and midnight fireworks on January 1. The original New Year face remains available.
+
+## Dark interface
+
+The dashboard retains its two columns, shortcuts and event banner. Seconds match the time on both black and light dashboards. Weather readings and the week use muted secondary text. In Dark mode Settings uses flat charcoal rows with warm white titles and icons, muted descriptions and subtle arrows. The browser keeps its own palette. Alternate color themes and illustrated watch faces remain available.
+
 ## On-screen tap guide
 
 Open **Settings → Guide** (top right) from the dashboard gear or by tapping the time on another face. Pick a topic or explore **Dashboard map** to see what each area does without triggering its action. Use **Previous** and **Next** to browse, **Topics** to return to the menu and **Close** to return to Settings.
@@ -117,13 +137,19 @@ It has been completely refactored for maintainability and ease of feature additi
 
 Enabled alarms show animated gold bells. The timer shows an hourglass, the percentage remaining and a shrinking bar. The stopwatch dial makes one turn every ten seconds, and the lower bar tracks the current minute. Pausing freezes both timing displays.
 
-Use the three icons above the dashboard clock or open their tiles in Settings. All three also appear under **Watch Faces**. Each tool shares its state across the dashboard, Settings and its own face.
+Use the three icons above the dashboard clock or open their rows in Settings. All three also appear under **Watch Faces**. Each tool shares its state across the dashboard, Settings and its own face.
 
 - **Alarm** uses local time. Tap any of the three times to edit it. Each daily alarm has its own ON/OFF button. All three settings survive restart. The previous single alarm is kept as alarm 1.
 - **Timer** counts down from five minutes by default. Set hours, minutes and seconds before starting. Reset stops the countdown and restores the configured duration. While stopped and reset, open **Templates** to load a duration. The four defaults are 5, 10, 15 and 30 minutes. To save a custom duration, set it on Timer, open Templates, tap **Replace** beside a slot and confirm. Saved templates survive restart. While running or paused, use **+1 min** to extend the countdown.
 - **Stopwatch** keeps running when you tap **Split**. **History** shows the latest 20 cumulative readings, newest first, four per page. Use **Newer** and **Older** to browse. Reset and restart preserve saved splits. To delete them, tap **Clear all** and then **Confirm?**.
 
 The timer and stopwatch run across screen changes and reset on reboot. Alerts wake the display and remain visible until you tap **Dismiss**. They are visual by default. For an attached passive buzzer, define `CLOCK_BUZZER_PIN` with the connected GPIO in PlatformIO build flags. The clock checks alerts in its main loop, so blocking network calls can delay them.
+
+## v3.0.13
+
+Calendar and Forecast rows in Settings, with shared theme colors and rounded controls for calendars, weather and to-dos.
+
+Open **Settings → Calendar** for the month grid and tap **Notes** for to-dos. Back from the month returns to Settings when opened there.
 
 ## v3.0.12
 
@@ -148,7 +174,7 @@ The face shows your local clock and three city clocks with their local dates. Su
 
 ## v3.0.8
 
-The new Settings screen fits six tiles on one page. Weather, Regional, Graphics and Firmware now use larger controls and a consistent Back button.
+Use the arrows beside the page number in Settings. Page 1 has Watch Faces, World Time, Weather and Calendar. Page 2 has Alarm, Timer and Stopwatch. Page 3 has Forecast, Regional and Wi-Fi. Page 4 has Graphics, Firmware and Calibrate. Weather, Regional, Graphics and Firmware now use larger controls and a consistent Back button.
 
 ## v3.0.7
 
@@ -174,7 +200,7 @@ Adds dashboard forecast shortcuts and a Moon phase page. OTA URLs are empty by d
 
 ## v3.0.3
 
-The dashboard now includes 18 built-in animations. Tap the animation to cycle through them. The last selection survives a restart. [Twinkle Tree Black](examples/twinkle-tree-black.gif) and [Neon Drop](examples/neon-drop.gif) follow Orbit. The five [planet animations](examples/planets) follow Neon Drop. [Waving Snowman](examples/loops/waving-snowman.gif) closes the playlist. All eight are embedded in the firmware and can also be uploaded individually from the examples folder. See [GIF.md](GIF.md) for the complete playlist.
+The dashboard now includes 21 built-in animations. Tap the animation to cycle through them. The last selection survives a restart. [Twinkle Tree Black](examples/twinkle-tree-black.gif) and [Neon Drop](examples/neon-drop.gif) follow Orbit. The five [planet animations](examples/planets) follow Neon Drop. [Waving Snowman](examples/loops/waving-snowman.gif) is followed by [Winter Cabin, Sunny Cloud and Celebration](examples/light), three white-background loops for Light Dashboard. These GIFs are embedded in the firmware and can also be uploaded individually from the examples folder. See [GIF.md](GIF.md) for the complete playlist.
 
 ## v2.1.1 — 2026-04-11
 
@@ -406,7 +432,7 @@ Reload the web page after flashing. Edit and save older notes once to generate c
 
 Swipe vertically on the list or tap Up and Down to move through entries. Five rows fit on the display, with larger checkboxes and a divider between notes. The bottom range shows the visible rows and total. Tap the checkbox to toggle the task. The web list scrolls independently.
 
-The small flag in the Notes header previews the panel color order. Tap it if the top stripe is red. Choose blue above yellow. This setting persists and only affects Ukrainian flag tiles. Existing two-band previews are recognized automatically. For older monochrome notes reload the web UI and save the note again with 🇺🇦 among the first four emoji.
+The Notes header, note previews, reader and calendar events draw 🇺🇦 blue above yellow using the panel calibration. The old flag color override is ignored. Existing two-band previews are recognized automatically. For older monochrome notes reload the web UI and save the note again with 🇺🇦 among the first four emoji.
 
 ### Full-screen notes
 
@@ -414,7 +440,7 @@ Open Calendar → Notes and tap the text. The reader wraps words, splits long un
 
 ### Seven-day weather
 
-Tap the cloud-and-rain **Forecast** tile between Weather and Regional in Settings for the seven-day outlook. Back from the weekly list returns to Settings. The **Weather** tile still opens configuration and the web access code.
+Tap the cloud-and-rain **Forecast** tile between Weather and Calendar in Settings for the seven-day outlook. Back from the weekly list returns to Settings. The **Weather** tile still opens configuration and the web access code.
 
 Tap the current temperature or weather icon in the upper left of the dashboard. Tap the lower weather statistics to switch between the compact forecast and animation. The week shows daily low and high temperatures and the highest hourly precipitation chance. Tap any day for a temperature line and blue precipitation probability bars. Tap the graph to inspect an hour in the forecast location's local time. Previous and Next change the day. Week returns to the list and Back returns to the clock.
 
