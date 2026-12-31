@@ -83,19 +83,11 @@ void text(const char *s,int x,int y,int font,uint16_t color,uint16_t paper=bg){
     tft.setTextColor(color,paper);
     tft.drawString(s,x,y,font);
 }
-bool warmControls(){return !classic && SettingsUI::warm();}
 void button(SettingsLayout::Box b,const char *s,bool active=false){
     if(classic){
         uint16_t fill=active?mint:card;
         tft.fillRoundRect(b.x,b.y,b.w,b.h,8,fill);
         text(s,b.x+b.w/2,b.y+b.h/2,2,active?bg:TFT_WHITE,fill);
-        return;
-    }
-    if(warmControls()){
-        const int cx=b.x+b.w/2;
-        const uint16_t fill=active?SettingsUI::berry:(b.y>=105 && b.y<150?SettingsUI::chestnut:card);
-        Outline::box(b.x,b.y,b.w,b.h,13,fill);
-        text(s,cx,b.y+b.h/2,2,TFT_WHITE,fill);
         return;
     }
     uint16_t fill=active?Outline::focus:card;
@@ -236,7 +228,7 @@ void draw(int tool,bool face){
     snprintf(title,sizeof title,"%s",viewing?"SPLITS":choosing?"TEMPLATES":names[tool]);
     if(editing)snprintf(title,sizeof title,"ALARM %d",alarmSlot+1);
     button({87,5,146,34},failed?"SAVE FAILED":title);
-    if(!failed)icon(tool,102,22,warmControls()?SettingsUI::amber:mint);
+    if(!failed)icon(tool,102,22,face?mint:SettingsUI::accent());
     time_t epoch=time(nullptr);
     tm local{};
     localtime_r(&epoch,&local);
@@ -245,9 +237,9 @@ void draw(int tool,bool face){
     // Keep the time centered in its own card, including the AM/PM line.
     constexpr SettingsLayout::Box clockBox{240,5,76,34};
     const int cx=clockBox.x+clockBox.w/2,cy=clockBox.y+clockBox.h/2;
-    const uint16_t clockPaper=warmControls()?bg:card;
-    const uint16_t clockInk=warmControls()?SettingsUI::wheat:(face?TFT_GREEN:SettingsUI::accent());
-    tft.fillRoundRect(clockBox.x,clockBox.y,clockBox.w,clockBox.h,8,clockPaper);
+    const uint16_t clockPaper=card;
+    const uint16_t clockInk=face?TFT_GREEN:SettingsUI::accent();
+    tft.fillRoundRect(clockBox.x,clockBox.y,clockBox.w,clockBox.h,face?8:5,clockPaper);
     text(buf,cx,cy+(is12hFormat?-4:1),4,clockInk,clockPaper);
     if(is12hFormat)text(local.tm_hour<12?"AM":"PM",cx,cy+12,1,clockInk,clockPaper);
     if(tool==Alarm && !editing){
@@ -337,7 +329,7 @@ void draw(int tool,bool face){
         button(control(1),timer?(run.running||run.carried?"+1 min":"Templates"):"Split");
         button(control(2),"Reset");
     }
-    if(!face)text(tool==Alarm?"Changes save automatically":"Keeps running when you leave",160,222,2,warmControls()?SettingsUI::wheat:mint);
+    if(!face)text(tool==Alarm?"Changes save automatically":"Keeps running when you leave",160,222,2,SettingsUI::muted);
 }
 bool touch(int tool,int x,int y,bool face){
     if(tool<0)tool=current;
@@ -449,8 +441,8 @@ bool alert(bool pressed,int x,int y){
     if(!state.alerts)return false;
     if(shown!=state.alerts){
         shown=state.alerts;
-        panel.fillScreen(SettingsUI::base());panel.setFreeFont(nullptr);panel.setTextSize(1);panel.setTextDatum(MC_DATUM);
-        panel.setTextColor(SettingsUI::accent(),SettingsUI::base());
+        panel.fillScreen(menuPanelColor(Outline::base));panel.setFreeFont(nullptr);panel.setTextSize(1);panel.setTextDatum(MC_DATUM);
+        panel.setTextColor(menuPanelColor(Outline::focus),menuPanelColor(Outline::base));
         String message;
         if(shown & 7){
             message="Alarm";
@@ -458,9 +450,9 @@ bool alert(bool pressed,int x,int y){
         }
         if(shown & 8)message+=(shown&7)?" + timer":"Timer finished";
         panel.drawString(message,160,90,4);
-        panel.fillRoundRect(40,152,240,56,12,SettingsUI::accent());
+        panel.fillRoundRect(40,152,240,56,5,menuPanelColor(Outline::focus));
         
-        panel.setTextColor(SettingsUI::darkLabel()?TFT_BLACK:TFT_WHITE,SettingsUI::accent());panel.drawString("Dismiss",160,180,4);
+        panel.setTextColor(menuPanelColor(SettingsUI::darkLabel()?TFT_BLACK:TFT_WHITE),menuPanelColor(Outline::focus));panel.drawString("Dismiss",160,180,4);
     }else if(pressed && x>=40&&x<280&&y>=152&&y<208){
         shown=state.alerts=0;
         player.reset();

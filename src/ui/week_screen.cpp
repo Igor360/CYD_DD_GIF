@@ -44,7 +44,7 @@ int focusHour(int day){
 void draw(){
     const uint16_t bg=SettingsUI::base(),fg=SettingsUI::ink(),card=SettingsUI::panelColor();
     const bool light=SettingsUI::light();
-    const uint16_t accent=SettingsUI::accent(),blue=light?0x021d:0x55bf,grid=light?0xbdf7:0x4228;
+    const uint16_t accent=SettingsUI::accent(),blue=light?0x021d:0x55bf,grid=light?0xbdf7:Outline::line;
     clearCanvas(bg);
     tft.setFreeFont(nullptr);tft.setTextSize(1);tft.setTextDatum(MC_DATUM);
     uint16_t paper=bg;

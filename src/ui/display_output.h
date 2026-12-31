@@ -17,3 +17,5 @@ bool canvasIsNegative();
 
 
 void useNewYearPalette(bool light);
+
+uint16_t menuPanelColor(uint16_t key);

@@ -919,12 +919,7 @@ void handleTouch( int x, int y ) {
                 }
                 else {
                     // CHECK NOW
-                    clearCanvas( TFT_BLACK );
-                    tft.setTextColor( TFT_WHITE );
-                    tft.setTextDatum( MC_DATUM );
-                    tft.drawString( "CHECKING...", 160, 100, 2 );
-                    presentDisplay();
-
+                    drawLoadingScreen("Checking for updates");
                     checkForUpdate();
 
                     delay( 1000 );

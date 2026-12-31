@@ -7,7 +7,7 @@
 namespace Notify {
 Queue queue;
 void draw(const Message &item){
-    constexpr uint16_t bg=Outline::base,accent=0xdefb;
+    constexpr uint16_t bg=Outline::base,accent=Outline::focus;
     clearCanvas(bg);
     static NoteLayout::Cell cells[120];
     const bool verify=item.callback.enabled();
@@ -22,7 +22,7 @@ void draw(const Message &item){
                 if(rows[r]&(1<<b))tft.drawPixel(x+b,y+r,color);
         }
     };
-    constexpr uint16_t mint=Outline::text,slate=Outline::card,coral=Outline::focus,muted=0x738e;
+    constexpr uint16_t mint=Outline::text,slate=Outline::card,muted=0x738e;
     tft.setFreeFont(nullptr);
     tft.setTextSize(1);
     tft.setTextDatum(MC_DATUM);
@@ -38,23 +38,24 @@ void draw(const Message &item){
     }
     char heading[40];
     snprintf(heading,sizeof heading,"%s  %d / %d",verify?"REQUEST":"MESSAGE",pos,total);
-    tft.setTextColor(verify?mint:accent,bg);
+    tft.setTextColor(accent,bg);
     tft.drawString(heading,160,19,2);
+    tft.drawFastHLine(6,37,308,Outline::line);
     printText(item.title,39,TFT_WHITE);
     Outline::box(4,62,312,116,10,slate);
     printText(item.message,65,0xdedb);
     if(verify){
         Outline::box(10,181,144,50,10,slate);
-        tft.drawRoundRect(10,181,144,50,10,coral);
-        tft.setTextColor(coral,slate);
-        tft.drawString("Decline",82,206,4);
+
+        tft.setTextColor(mint,slate);
+        tft.drawString("Decline",82,206,2);
         Outline::box(166,181,144,50,10,Outline::focus,true);
         tft.setTextColor(SettingsUI::darkLabel()?TFT_BLACK:mint,Outline::focus);
-        tft.drawString("Confirm",238,206,4);
+        tft.drawString("Confirm",238,206,2);
     }else{
         Outline::box(10,181,300,50,10,Outline::focus,true);
         tft.setTextColor(SettingsUI::darkLabel()?TFT_BLACK:TFT_WHITE,Outline::focus);
-        tft.drawString("Dismiss",160,206,4);
+        tft.drawString("Dismiss",160,206,2);
     }
     presentDisplay();
 }

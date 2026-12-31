@@ -781,7 +781,7 @@ void loop() {
                     else if(matrixForecast)MatrixClock::drawForecast(ti,visible,now);
                     else if(matrixCalendar)CalendarClock::drawMatrix(ti,visible,now);
                     else if(clockFaceIndex==ChristmasClock::face)ChristmasClock::draw(ti,visible,now);
-                    else if(NewYearClock::matches(clockFaceIndex))NewYearClock::draw(ti,visible,now,clockFaceIndex==NewYearClock::lightFace);
+                    else if(NewYearClock::matches(clockFaceIndex))NewYearClock::draw(ti,visible,now,clockFaceIndex==NewYearClock::lightFace,clockFaceIndex==NewYearClock::villageFace);
                     else MatrixClock::draw(ti,visible,now);
                     lastAnimationFrame=now;
                 }else if(clockFaceIndex==CalendarClock::face || weatherCalendar)CalendarClock::draw(ti,visible,weatherCalendar);

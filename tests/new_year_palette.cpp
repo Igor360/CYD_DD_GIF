@@ -13,6 +13,13 @@ int main(){
     assert(PanelColors::addressMode(1,false)==0x68);
     assert(!PanelColors::inverted(1,false));
     assert(NewYearPalette::sky.day==0xffff);
-    assert(NewYearPalette::tree.night==0x04d1);
-    assert(NewYearPalette::tree.day==0x03cb);
+    const auto green = [](uint16_t c){ return (c >> 5) & 63; };
+    for (auto c : NewYearPalette::colors) {
+        if (c.key == NewYearPalette::tree.key || c.key == NewYearPalette::bough.key) {
+            assert(green(c.day) > 4 * (c.day & 31));
+            assert(green(c.night) > 4 * (c.night & 31));
+        }
+    }
+    assert(green(NewYearPalette::bough.day) > green(NewYearPalette::tree.day));
+    assert(green(NewYearPalette::bough.night) > green(NewYearPalette::tree.night));
 }

@@ -83,7 +83,7 @@ Choose **Settings → Watch Faces → New Year Light** for a white countdown fac
 
 ## Dark interface
 
-The dashboard retains its two columns, shortcuts and event banner. Seconds match the time on both black and light dashboards. Weather readings and the week use muted secondary text. In Dark mode Settings uses flat charcoal rows with warm white titles and icons, muted descriptions and subtle arrows. The browser keeps its own palette. Alternate color themes and illustrated watch faces remain available.
+The dashboard retains its two columns, shortcuts and event banner. Seconds match the time on both black and light dashboards. Weather readings and the week use muted secondary text. Dark mode uses navy surfaces, teal actions, compact controls and fine dividers. Loading messages, installation confirmations and alerts share the menu palette. Panel calibration retains its reference swatches. The browser keeps its own palette. Alternate color themes and illustrated watch faces remain available.
 
 ## On-screen tap guide
 
@@ -383,6 +383,8 @@ Open **Settings → Watch Faces** and select the second page for Matrix, Matrix 
 Green characters fall around a large pixel clock and date. The 60 ticks below the date track the seconds. The animation runs locally without a GIF or network connection.
 
 ### New Year clock
+
+Choose **New Year Village** on page 3 of Settings → Watch Faces for a snowy village, glowing windows, drifting chimney smoke and twinkling tree lights beneath the countdown.
 
 The New Year face shows snow, gold stars and a countdown to January 1 in the configured time zone. Fireworks and a greeting appear throughout January 1.
 

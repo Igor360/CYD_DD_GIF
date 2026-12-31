@@ -20,7 +20,8 @@ constexpr Face faces[]={
     {MatrixClock::face,"Matrix"}, {CalendarClock::matrixFace,"Matrix Calendar"},
     {MatrixClock::forecastFace,"Matrix Forecast"}, {MatrixClock::combinedFace,"Matrix Planner"},
     {CalendarClock::face,"Calendar"}, {CalendarClock::weatherFace,"Weather Calendar"},
-    {NewYearClock::face,"New Year"}, {ChristmasClock::face,"Christmas"}, {NewYearClock::lightFace,"New Year Light"}
+    {NewYearClock::face,"New Year"}, {ChristmasClock::face,"Christmas"}, {NewYearClock::lightFace,"New Year Light"},
+    {NewYearClock::villageFace,"New Year Village"}
 };
 constexpr int count=sizeof(faces)/sizeof(faces[0]), perPage=8;
 constexpr int pages=(count+perPage-1)/perPage;

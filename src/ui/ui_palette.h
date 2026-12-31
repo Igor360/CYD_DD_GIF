@@ -3,8 +3,7 @@
 #include "graphics_style.h"
 extern int menuMode;
 namespace SettingsUI {
-inline bool warm(){return menuMode==THEME_DARK;}
-constexpr uint16_t amber=0xfd48, chestnut=0x61c0, berry=0x71aa, wheat=0xff16;
+constexpr uint16_t teal=0x0595, muted=0xb596;
 inline bool light(){return menuMode==THEME_WHITE;}
 inline uint16_t base(){return light()?0xdedb:menuMode==THEME_BLUE?0x0086:0x2104;}
 inline uint16_t panelColor(){return light()?0xffff:menuMode==THEME_BLUE?0x11ce:0x4208;}
@@ -12,7 +11,7 @@ inline uint16_t ink(){return light()?0x1085:0xffff;}
 constexpr uint16_t orange=0xfc03, golden=0xfe60;
 inline uint16_t accent(){
     switch(menuMode){
-        case THEME_DARK:return amber;
+        case THEME_DARK:return teal;
         case GraphicsStyle::mode(GraphicsStyle::Red):return 0xfa08;
         case GraphicsStyle::mode(GraphicsStyle::Green):return 0x1f26;
         case GraphicsStyle::mode(GraphicsStyle::Blue):return 0x441f;
@@ -28,7 +27,7 @@ inline uint16_t accent(){
     }
     return menuMode==THEME_YELLOW?golden:light()?0xb260:orange;}
 inline bool darkLabel(){
-    return menuMode==THEME_YELLOW || menuMode>=GraphicsStyle::mode(GraphicsStyle::Red);
+    return menuMode==THEME_DARK || menuMode==THEME_YELLOW || menuMode>=GraphicsStyle::mode(GraphicsStyle::Red);
 }
 inline uint16_t onAccent(){return light()?0xffff:0x0000;}
 }

@@ -136,40 +136,42 @@ String syncRegion();
 // Network operations block the loop. Paint once before starting the work,
 // without adding a delay, a background display task or a second screen buffer.
 template<class Surface>
-static void loadingBadge(Surface &surface,const char *message){
-    const uint16_t card=Outline::card;
-    surface.fillRoundRect(52,98,216,44,11,card);
-    surface.drawRoundRect(52,98,216,44,11,Outline::focus);
-    surface.fillCircle(70,120,3,0x2370);
-    surface.fillCircle(80,120,3,0x3613);
-    surface.fillCircle(90,120,3,Outline::text);
+static void notice(Surface &surface,const String &message,int y,bool installed,bool direct){
+    auto resolve=[direct](uint16_t key){return direct?menuPanelColor(key):key;};
+    const uint16_t card=resolve(Outline::raised),mark=resolve(Outline::focus);
     surface.setFreeFont(nullptr);
     surface.setTextSize(1);
     surface.setTextDatum(MC_DATUM);
-    surface.setTextColor(TFT_WHITE,card);
-    surface.drawString(message,178,120,2);
+    surface.fillRoundRect(20,y-21,280,42,5,card);
+    if(installed){
+        surface.drawLine(34,y,39,y+5,mark);
+        surface.drawLine(39,y+5,49,y-6,mark);
+    }else{
+        surface.fillCircle(41,y,4,mark);
+    }
+    surface.setTextColor(resolve(Outline::text),card);
+    surface.drawString(message,172,y,surface.textWidth(message,2)>228?1:2);
 }
 
 void drawLoadingScreen(const char *message){
-    clearCanvas(getBgColor());
-    loadingBadge(tft,message);
+    clearCanvas(Outline::base);
+    notice(tft,message,120,false,false);
     presentDisplay();
 }
 
 void showBusy(const char *message){
-    // Keep clock pixels and GIF frames intact in the sprite.
-    loadingBadge(panel,message);
+    notice(panel,message,120,false,true);
 }
 
 void drawSyncOverlay( const String &msg, bool okButton ) {
     // Overlay box — drawn on top of the Regional screen, no fillScreen
     const int bx = 50, by = 80, bw = 220, bh = 90;
-    tft.fillRoundRect( bx, by, bw, bh, 8, SettingsUI::panelColor() );
-    tft.drawRoundRect( bx, by, bw, bh, 8, SettingsUI::accent() );
+    tft.fillRoundRect( bx, by, bw, bh, 5, SettingsUI::panelColor() );
+    tft.fillCircle(bx+14,by+bh/2,3,okButton?0xfd46:SettingsUI::accent());
     tft.setTextDatum( MC_DATUM );
     if ( okButton ) {
         // Error state — message near top, OK button below
-        tft.setTextColor( TFT_RED );
+        tft.setTextColor( SettingsUI::ink() );
         tft.drawString( msg, 160, 112, 2 );
         tft.fillRoundRect( 110, 134, 100, 24, 4, SettingsUI::accent() );
         tft.setTextColor( SettingsUI::onAccent() );
@@ -194,7 +196,7 @@ static void statusCard(String title,String detail,bool error=false){
     tft.fillRoundRect(138,75,44,4,2,c);
     while(tft.textWidth(detail,2)>274 && detail.length())detail.remove(detail.length()-1);
     tft.setTextColor(c,panelColor());
-    tft.drawString(title,160,109,4);
+    tft.drawString(title,160,109,2);
     tft.setTextColor(ink(),panelColor());
     tft.drawString(detail,160,148,2);
     presentDisplay();
@@ -265,7 +267,7 @@ static TS_Point waitCalTouch() {
 }
 
 void runTouchCalibration() {
-    const uint16_t BG = TFT_BLACK;
+    const uint16_t BG = Outline::base;
     const uint16_t FG = TFT_WHITE;
     const int T1X = 20,  T1Y = 20;    // target 1 screen position
     const int T2X = 300, T2Y = 220;   // target 2 screen position
@@ -276,7 +278,7 @@ void runTouchCalibration() {
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "Touch Calibration", 160, 80, 2 );
     tft.drawString( "Tap the cross", 160, 110, 2 );
-    drawCalTarget( T1X, T1Y, TFT_YELLOW );
+    drawCalTarget( T1X, T1Y, Outline::focus );
     presentDisplay();
     delay( 300 );
 
@@ -289,7 +291,7 @@ void runTouchCalibration() {
     tft.setTextDatum( MC_DATUM );
     tft.drawString( "Touch Calibration", 160, 80, 2 );
     tft.drawString( "Tap the cross", 160, 110, 2 );
-    drawCalTarget( T2X, T2Y, TFT_YELLOW );
+    drawCalTarget( T2X, T2Y, Outline::focus );
     presentDisplay();
     delay( 300 );
 
@@ -426,8 +428,8 @@ void drawCountryLookupConfirm(){lookupCard(false);}
 void drawCityLookupConfirm(){lookupCard(true);}
 
 void drawCustomCountryInput() {
-    clearCanvas( getBgColor() );
-    tft.setTextColor( getTextColor() );
+    clearCanvas( SettingsUI::base() );
+    tft.setTextColor( SettingsUI::ink() );
     tft.setTextDatum( MC_DATUM );
     tft.setFreeFont( &FreeSansBold12pt7b );
     tft.drawString( "Enter Country Name", 160, 20 );
@@ -483,8 +485,8 @@ void drawCustomCountryInput() {
     Outline::box(3 * bw + 2, by, bw - 4, bh, 8, SettingsUI::accent());
     tft.drawString( "SRCH", 3 * bw + bw / 2, by + 18 );
 
-    tft.setTextColor( getTextColor() );
-    tft.drawRoundRect( 4 * bw + 2, by, bw - 4, bh, 4, getTextColor() );
+    tft.setTextColor( SettingsUI::ink() );
+    tft.drawRoundRect( 4 * bw + 2, by, bw - 4, bh, 4, SettingsUI::ink() );
     tft.drawString( "BACK", 4 * bw + bw / 2, by + 18 );
 
     tft.setTextColor( menuLight ? TFT_BLACK : TFT_WHITE );
@@ -504,12 +506,6 @@ static void text(String s,int x,int y,uint16_t fg,uint16_t bg,int font=2,int lim
 }
 static void button(Box b,String title,bool selected=false){
     uint16_t bg=selected?(light()?0xdefb:accent()):panelColor();
-    if(warm() && selected){
-        bg=berry;
-        Outline::box(b.x,b.y,b.w,b.h,12,bg);
-        text(title,b.x+b.w/2,b.y+b.h/2,ink(),bg,2,b.w-6);
-        return;
-    }
     Outline::box(b.x,b.y,b.w,b.h,8,bg,selected);
     text(title,b.x+b.w/2,b.y+b.h/2,selected&&!light()?onAccent():ink(),bg,2,b.w-6);
 }
@@ -517,7 +513,8 @@ static void header(const char *title){
     clearCanvas(base());
     tft.setFreeFont(nullptr);tft.setTextSize(1);tft.setTextDatum(MC_DATUM);
     button(back,"< Back");
-    text(title,160,22,ink(),base(),4);
+    text(title,160,22,ink(),base(),2);
+    tft.drawFastHLine(6,40,308,Outline::line);
 }
 static void row(int y,const char *name,String value){
     Outline::box(6,y,308,40,8,panelColor());
@@ -557,9 +554,10 @@ int SettingsLayout::menuPage=0;
 void drawSettingsScreen(){
     using namespace SettingsUI;
     header("");
+    text("Settings",160,13,ink(),base(),2);
     button(previousPage,"<");
     button(nextPage,">");
-    text(String(menuPage+1)+" / 4",160,22,ink(),base());
+    text(String(menuPage+1)+" / 4",160,29,accent(),base(),1);
     button(help,"Guide");
     const char *names[]={"Watch Faces","World Time","Alarm","Timer","Stopwatch",
                          "Wi-Fi","Weather","Forecast","Calendar","Regional","Graphics","Firmware","Calibrate"};
@@ -572,8 +570,8 @@ void drawSettingsScreen(){
         auto b=menuRow(menuPage,row);
         int x=27,y=b.y+b.h/2;
         const uint16_t surface=panelColor();
-        const uint16_t secondary=light()?0x528a:0xb596;
-        const uint16_t glyph=warm()?ink():accent();
+        const uint16_t secondary=light()?0x528a:SettingsUI::muted;
+        const uint16_t glyph=accent();
         Outline::box(b.x,b.y,b.w,b.h,10,surface);
         if(i==0){
             tft.drawRoundRect(x-8,y-8,17,17,4,glyph);
@@ -610,17 +608,8 @@ void drawSettingsScreen(){
 }
 // Paint above both GIF regions. The next full sprite transfer restores the clock.
 void showFaceInstalled(const char *name){
-    const uint16_t bg=Outline::card, mint=Outline::focus;
-    panel.fillRect(0,0,320,faceNoticeHeight,Outline::base);
-    panel.fillRoundRect(26,6,268,44,11,bg);
-    panel.drawRoundRect(26,6,268,44,11,mint);
-    panel.drawLine(39,30,44,35,mint);
-    panel.drawLine(44,35,54,24,mint);
-    panel.setFreeFont(nullptr);
-    panel.setTextSize(1);
-    panel.setTextDatum(MC_DATUM);
-    panel.setTextColor(TFT_WHITE,bg);
-    panel.drawString(String(name)+" installed",170,28,2);
+    panel.fillRect(0,0,320,faceNoticeHeight,menuPanelColor(Outline::base));
+    notice(panel,String(name)+" installed",faceNoticeHeight/2,true,true);
 }
 
 void drawWatchFaces(int page,int selected,bool failed){
@@ -709,8 +698,8 @@ void drawLocationConfirm(){
 }
 
 void drawCustomCityInput() {
-    clearCanvas( getBgColor() );
-    tft.setTextColor( getTextColor() );
+    clearCanvas( SettingsUI::base() );
+    tft.setTextColor( SettingsUI::ink() );
     tft.setTextDatum( MC_DATUM );
     tft.setFreeFont( &FreeSansBold12pt7b );
     tft.drawString( "Enter City Name", 160, 20 );
@@ -776,8 +765,8 @@ void drawCustomCityInput() {
     tft.drawString( "SRCH", 3 * bw + bw / 2, by + 18 );
 
     // 5. BACK (Red/orange - city-specific)
-    tft.setTextColor( getTextColor() );
-    tft.drawRoundRect( 4 * bw + 2, by, bw - 4, bh, 4, getTextColor() );
+    tft.setTextColor( SettingsUI::ink() );
+    tft.drawRoundRect( 4 * bw + 2, by, bw - 4, bh, 4, SettingsUI::ink() );
     tft.drawString( "BACK", 4 * bw + bw / 2, by + 18 );
 
     tft.setTextColor( menuLight ? TFT_BLACK : TFT_WHITE ); // Reset colour
@@ -799,7 +788,7 @@ void drawMenuColors(){
     header("Colors");
     button(help,"Panel");
     const int selected=GraphicsStyle::choice(menuMode,invertColors);
-    const uint16_t sample[]={0xfc03,0xffff,0xfe60,0x867f,0x459f,0x46f5,0xb49f,0xfa92,0xfb49,0xb7e6,0x07df,0xde5f,0xfa08,0x1f26,0x441f,0xffff};
+    const uint16_t sample[]={SettingsUI::teal,0xffff,0xfe60,0x867f,0x459f,0x46f5,0xb49f,0xfa92,0xfb49,0xb7e6,0x07df,0xde5f,0xfa08,0x1f26,0x441f,0xffff};
     static_assert(sizeof(sample)/sizeof(sample[0])==GraphicsStyle::Count,"Missing color preview");
     for(int i=0;i<GraphicsStyle::Count;i++){
         auto b=swatch(i);
@@ -839,8 +828,8 @@ void drawGraphicsScreen(){
 }
 
 namespace WifiUI {
-static uint16_t surface() { return getBgColor()==TFT_WHITE ? 0xFFFF : Outline::raised; }
-static uint16_t ink() { return getBgColor()==TFT_WHITE ? TFT_BLACK : TFT_WHITE; }
+static uint16_t surface() { return SettingsUI::light() ? 0xFFFF : Outline::raised; }
+static uint16_t ink() { return SettingsUI::light() ? TFT_BLACK : TFT_WHITE; }
 static uint16_t primary(){return SettingsUI::accent();}
 static void tile(Box b,const String &label,bool active=false) {
     uint16_t bg=active?primary():surface();
@@ -855,14 +844,14 @@ static String shorten(String s,int width) {
     return s+"...";
 }
 static void header(const String &title,const String &detail) {
-    clearCanvas(getBgColor());
+    clearCanvas(SettingsUI::base());
     tft.setFreeFont(nullptr);
     tft.setTextSize(1);
     tft.setTextDatum(ML_DATUM);
-    tft.setTextColor(getTextColor(),getBgColor());
+    tft.setTextColor(SettingsUI::ink(),SettingsUI::base());
     tft.drawString(title,9,17,2);
     tft.setTextDatum(MR_DATUM);
-    tft.setTextColor(getBgColor()==TFT_WHITE ? TFT_DARKGREY : TFT_WHITE,getBgColor());
+    tft.setTextColor(SettingsUI::light() ? TFT_DARKGREY : TFT_WHITE,SettingsUI::base());
     tft.drawString(shorten(detail,165),311,17,2);
 }
 }
@@ -883,7 +872,7 @@ void drawInitialSetup() {
         if(!other) tft.drawString(">",235,b.y+14,2);
     }
     if(!wifiCount) {
-        tft.setTextColor(getTextColor(),getBgColor());
+        tft.setTextColor(SettingsUI::ink(),SettingsUI::base());
         tft.drawString("No networks found",16,55,2);
     }
     if(ssid.length()) tile(nav(0),"Back");
@@ -930,7 +919,7 @@ void drawKeyboardScreen() {
     tile(action(2),"Del");
     tile(action(3),"Back");
     tile(action(4),pass?"Join":"Next",true);
-    tft.setTextColor(getTextColor());
+    tft.setTextColor(SettingsUI::ink());
 }
 
 void handleKeyboardTouch( int x, int y ) {

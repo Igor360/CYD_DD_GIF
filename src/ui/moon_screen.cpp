@@ -19,7 +19,7 @@ void disc(int x,int y,int r,const MoonInfo &moon){
 }
 
 void drawMoonScreen(){
-    const uint16_t bg=getBgColor(),fg=getTextColor(),accent=fg==TFT_BLACK?0x021d:Outline::focus;
+    const uint16_t bg=SettingsUI::base(),fg=SettingsUI::ink(),accent=fg==TFT_BLACK?0x021d:Outline::focus;
     clearCanvas(bg);
     tft.setTextDatum(MC_DATUM);
     tft.setFreeFont(nullptr);

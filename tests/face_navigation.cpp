@@ -4,8 +4,8 @@
 #include <cassert>
 using namespace FaceNavigation;
 int main(){
-    static_assert(count==22 && pages==3,"Keep all watch faces available");
-    for(int id=lightDashboard;id<=18;++id){
+    static_assert(count==23 && pages==3,"Keep all watch faces available");
+    for(int id=lightDashboard;id<=19;++id){
         int i=indexOf(id);
         assert(faces[i].id==id && faces[i].name[0]);
         auto b=SettingsLayout::faceTile(i%perPage);

@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include "new_year_palette.h"
 #include "new_year_clock.h"
 #include "display_output.h"
@@ -33,8 +34,57 @@ void pine(int x,int base,int height){
     }
     sparkle(x,base-height,2,gold);
 }
+void cottage(int x,int base,int h,unsigned long tick){
+    const int roof=base-h;
+    tft.fillRect(x+5,roof-8,3,9,NY::snow.key);
+    for(int n=0;n<3;++n){
+        int rise=(tick/2+n*4)%12;
+        tft.drawFastHLine(x+5+rise/3,roof-9-rise,2,ice);
+    }
+    tft.fillRect(x-11,roof,23,h,NY::snow.key);
+    tft.fillRect(x-2,base-7,5,7,sky);
+    for(int dx=-8;dx<=8;dx+=16){
+        tft.fillRect(x+dx-2,roof+2,5,6,gold);
+        tft.drawFastVLine(x+dx,roof+2,6,sky);
+        tft.drawFastHLine(x+dx-2,roof+5,5,sky);
+    }
+    for(int i=0;i<=12;++i){
+        tft.drawFastHLine(x-i,roof-12+i,2*i+1,NY::tree.key);
+        tft.drawFastHLine(x-i-1,roof-12+i,3,NY::flash.key);
+        tft.drawFastHLine(x+i-1,roof-12+i,3,NY::flash.key);
+    }
 }
-void draw(const tm &local,bool banner,unsigned long now,bool light){
+void winterVillage(int bottom,unsigned long tick,bool party){
+    if(!party){
+        tft.fillCircle(70,25,11,ice);
+        tft.fillCircle(75,21,10,sky);
+    }
+    for(int x=0;x<320;++x){
+        int drift=3+abs(x%64-32)/6;
+        tft.drawFastVLine(x,bottom-drift,drift,ice);
+    }
+    // Keep the roofs and smoke below the countdown when an event is visible.
+    if(bottom>220){
+        cottage(116,bottom-5,12,tick);
+        cottage(202,bottom-5,14,tick+8);
+        pine(147,bottom-4,25);
+        pine(169,bottom-4,19);
+    }
+    for(int side=0;side<2;++side){
+        cottage(side?276:43,bottom-4,11,tick+side*7);
+        int cx=side?298:21;
+        for(int row=0;row<3;++row){
+            int r=4+row*4;
+            for(int dx=-r;dx<=r;dx+=4){
+                int y=bottom-36+row*15-abs(dx)/4;
+                int phase=(tick/5+row+side+(dx+r)/4)%3;
+                tft.fillCircle(cx+dx,y,1,phase==0?gold:phase==1?NY::sparks.key:ice);
+            }
+        }
+    }
+}
+}
+void draw(const tm &local,bool banner,unsigned long now,bool light,bool village){
     const int bottom=banner?210:239;
     const unsigned long tick=now/100;
     const bool party=local.tm_mon==0 && local.tm_mday==1;
@@ -56,6 +106,7 @@ void draw(const tm &local,bool banner,unsigned long now,bool light){
         if(party)burst(side?279:40,39,age,side?NY::sparks.key:gold);
         else sparkle(side?279:40,37,age%8<4?5:3,gold);
     }
+    if(village)winterVillage(bottom,tick,party);
     tft.drawFastHLine(0,bottom-1,320,ice);
     char line[48];
     snprintf(line,sizeof line,"%d",local.tm_year+1900+(party?0:1));

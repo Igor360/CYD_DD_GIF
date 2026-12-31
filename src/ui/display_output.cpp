@@ -129,19 +129,26 @@ static void preparePalette(){
     neutral[panel.color16to8(Outline::focus)]=light?0xfd4a:SettingsUI::accent();
     neutral[panel.color16to8(SettingsUI::golden)]=SettingsUI::golden;
     neutral[panel.color16to8(Outline::line)]=0x5aeb;
-    // Restore warm RGB565 shades after the sprite quantizes them to RGB332.
-    if(SettingsUI::warm()){
-        neutral[panel.color16to8(Outline::base)]=0x1882;
-        neutral[panel.color16to8(Outline::card)]=0x3145;
-        neutral[panel.color16to8(Outline::raised)]=0x5229;
-        neutral[panel.color16to8(Outline::line)]=0x62aa;
-        neutral[panel.color16to8(Outline::text)]=0xf75d;
-        neutral[panel.color16to8(SettingsUI::amber)]=0xfd48;
-        neutral[panel.color16to8(SettingsUI::chestnut)]=0x61c3;
-        neutral[panel.color16to8(SettingsUI::berry)]=0x71aa;
-        neutral[panel.color16to8(SettingsUI::wheat)]=0xfef6;
+    // Keep backgrounds and text consistent across the device menus.
+    if(!light && !yellow){
+        neutral[panel.color16to8(Outline::base)]=0x10e5;
+        neutral[panel.color16to8(Outline::card)]=0x1928;
+        neutral[panel.color16to8(Outline::raised)]=0x220c;
+        neutral[panel.color16to8(Outline::line)]=0x21ca;
+        neutral[panel.color16to8(Outline::text)]=0xef9f;
+        neutral[panel.color16to8(SettingsUI::muted)]=0x9db9;
+        neutral[panel.color16to8(Outline::success)]=0x36b4;
+        if(menuMode==THEME_DARK)
+            neutral[panel.color16to8(SettingsUI::teal)]=SettingsUI::teal;
     }
     if(menuMode==GraphicsStyle::mode(GraphicsStyle::Invert))for(auto &c:neutral)c=uint16_t(~c);
+}
+
+// Direct overlays must resolve the same sprite slots without changing the
+// underlying watch face or replacing the active canvas palette.
+uint16_t menuPanelColor(uint16_t key){
+    preparePalette();
+    return PanelColors::balance(neutral[panel.color16to8(key)],PanelColors::activeTone());
 }
 
 bool canvasIsNegative(){
