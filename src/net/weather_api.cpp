@@ -176,7 +176,8 @@ void fetchWeatherData() {
         JsonDocument doc;
         http.end(); // Free the TLS connection before allocating hourly JSON arrays.
         DeserializationError error = deserializeJson( doc, payload );
-        if(error==DeserializationError::NoMemory){
+        const bool compactForecast=error==DeserializationError::NoMemory;
+        if(compactForecast){
             // Keep current conditions and the compact dashboard on low-memory boards.
             doc.clear();
             JsonDocument filter;
@@ -229,6 +230,11 @@ void fetchWeatherData() {
                 currentPressure = 1013;
             }
 
+            // The compact pass excludes apparent_temperature to stay within heap limits.
+            if(compactForecast && weekly.ready && doc["hourly"]["time"].size() &&
+               !weekly.recoverFeels(doc,payload)){
+                log_w("[WEATHER] Hourly feels-like values unavailable");
+            }
             initialWeatherFetched = true;
             log_i( "[WEATHER] Data fetched successfully" );
         }

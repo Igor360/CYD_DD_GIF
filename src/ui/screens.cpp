@@ -142,7 +142,9 @@ static void notice(Surface &surface,const String &message,int y,bool installed,b
     surface.setFreeFont(nullptr);
     surface.setTextSize(1);
     surface.setTextDatum(MC_DATUM);
-    surface.fillRoundRect(20,y-21,280,42,5,card);
+    const bool graphite=menuMode==THEME_DARK;
+    surface.fillRoundRect(20,y-21,280,42,graphite?12:5,card);
+    if(graphite)surface.drawRoundRect(20,y-21,280,42,12,resolve(Outline::line));
     if(installed){
         surface.drawLine(34,y,39,y+5,mark);
         surface.drawLine(39,y+5,49,y-6,mark);
@@ -571,7 +573,7 @@ void drawSettingsScreen(){
         int x=27,y=b.y+b.h/2;
         const uint16_t surface=panelColor();
         const uint16_t secondary=light()?0x528a:SettingsUI::muted;
-        const uint16_t glyph=accent();
+        const uint16_t glyph=graphiteMenu()?ink():accent();
         Outline::box(b.x,b.y,b.w,b.h,10,surface);
         if(i==0){
             tft.drawRoundRect(x-8,y-8,17,17,4,glyph);

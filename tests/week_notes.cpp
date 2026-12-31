@@ -33,6 +33,23 @@ int main(){
  assert(week.load(doc.as<JsonVariantConst>()));
  assert(std::abs(week.rainMm-0.3f)<0.001f&&week.pressureHpa==1010);
  assert(week.nowHour==18&&week.nowMinute==45&&week.now.code==61&&week.now.feels==-3.5);
+ {
+    JsonDocument compact;
+    WeatherWeek fallback{};
+    doc["hourly"]["apparent_temperature"][24]=0;
+    doc["hourly"]["apparent_temperature"][167]=12.5;
+    std::string payload;
+    serializeJson(doc,payload);
+    compact.set(doc);
+    compact["hourly"].remove("apparent_temperature");
+    assert(fallback.load(compact.as<JsonVariantConst>()));
+    assert(fallback.recoverFeels(compact,payload));
+    assert(fallback.days[0].detail[0].feels==-8.5);
+    assert(std::isnan(fallback.days[0].detail[1].feels));
+    assert(fallback.days[1].detail[0].feels==0);
+    assert(fallback.days[6].detail[23].feels==12.5);
+    assert(fallback.now.feels==-3.5 && fallback.days[0].detail[0].humidity==88);
+ }
  doc.remove("current");
  assert(week.load(doc.as<JsonVariantConst>())&&week.nowHour==-1&&week.now.code==-1);
  assert(std::isnan(week.rainMm)&&std::isnan(week.pressureHpa));

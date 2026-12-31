@@ -26,6 +26,31 @@ struct WeatherWeek {
     HourConditions now;
     float rainMm,pressureHpa;
     int nowHour,nowMinute;
+    // After the compact forecast is consumed, reuse its JSON storage.
+    template<class Payload>
+    bool recoverFeels(JsonDocument &doc,const Payload &payload){
+        doc.clear();
+        JsonDocument filter;
+        filter["hourly"]["time"]=true;
+        filter["hourly"]["apparent_temperature"]=true;
+        if(deserializeJson(doc,payload,DeserializationOption::Filter(filter)))return false;
+        JsonObjectConst hourly=doc["hourly"].as<JsonObjectConst>();
+        JsonArrayConst values=hourly["apparent_temperature"].as<JsonArrayConst>();
+        if(!values.size())return false;
+        size_t index=0;
+        for(JsonVariantConst timestamp:hourly["time"].as<JsonArrayConst>()){
+            const char *s=timestamp.as<const char*>();
+            float value=values[index++] | float(NAN);
+            if(!s || strlen(s)<16 || s[10]!='T')continue;
+            int h=(s[11]-'0')*10+s[12]-'0';
+            if(h<0 || h>=24)continue;
+            for(auto &day:days)if(!strncmp(day.date,s,10)){
+                if(day.available[h])day.detail[h].feels=value;
+                break;
+            }
+        }
+        return true;
+    }
     bool load(JsonVariantConst root){
         ready=false;
         auto current=root["current"];

@@ -130,16 +130,25 @@ static void preparePalette(){
     neutral[panel.color16to8(SettingsUI::golden)]=SettingsUI::golden;
     neutral[panel.color16to8(Outline::line)]=0x5aeb;
     // Keep backgrounds and text consistent across the device menus.
-    if(!light && !yellow){
-        neutral[panel.color16to8(Outline::base)]=0x10e5;
-        neutral[panel.color16to8(Outline::card)]=0x1928;
-        neutral[panel.color16to8(Outline::raised)]=0x220c;
-        neutral[panel.color16to8(Outline::line)]=0x21ca;
-        neutral[panel.color16to8(Outline::text)]=0xef9f;
-        neutral[panel.color16to8(SettingsUI::muted)]=0x9db9;
+    if(menuMode==THEME_DARK){
+        // Graphite RGB565 colors, applied only to the menu sprite slots.
+        neutral[panel.color16to8(Outline::base)]=0x18e3;
+        neutral[panel.color16to8(Outline::card)]=0x3186;
+        neutral[panel.color16to8(Outline::raised)]=0x4a49;
+        neutral[panel.color16to8(Outline::line)]=0x632c;
+        neutral[panel.color16to8(Outline::text)]=0xf7be;
+        neutral[panel.color16to8(SettingsUI::muted)]=0xbdd7;
+        neutral[panel.color16to8(Outline::focus)]=0xfb02;
+        neutral[panel.color16to8(SettingsUI::teal)]=0xfb02;
+        neutral[panel.color16to8(Outline::success)]=0xf7be;
+    }else if(!light && !yellow){
+        neutral[panel.color16to8(Outline::base)]=0x0861;
+        neutral[panel.color16to8(Outline::card)]=0x18e3;
+        neutral[panel.color16to8(Outline::raised)]=0x2945;
+        neutral[panel.color16to8(Outline::line)]=0x4208;
+        neutral[panel.color16to8(Outline::text)]=0xef7d;
+        neutral[panel.color16to8(SettingsUI::muted)]=0xad55;
         neutral[panel.color16to8(Outline::success)]=0x36b4;
-        if(menuMode==THEME_DARK)
-            neutral[panel.color16to8(SettingsUI::teal)]=SettingsUI::teal;
     }
     if(menuMode==GraphicsStyle::mode(GraphicsStyle::Invert))for(auto &c:neutral)c=uint16_t(~c);
 }
@@ -150,6 +159,8 @@ uint16_t menuPanelColor(uint16_t key){
     preparePalette();
     return PanelColors::balance(neutral[panel.color16to8(key)],PanelColors::activeTone());
 }
+
+bool graphiteMenu(){return canvasColors==neutral && menuMode==THEME_DARK;}
 
 bool canvasIsNegative(){
     return canvasColors==neutral && menuMode==GraphicsStyle::mode(GraphicsStyle::Invert);
