@@ -33,10 +33,10 @@ void label(String s,int x,int y,uint16_t fg,uint16_t bg,int font=2){
     tft.setTextColor(fg,bg);
     tft.drawString(s,x,y,font);
 }
-void button(SettingsLayout::Box b,const char *s,bool primary=false){
-    uint16_t bg=primary?Outline::focus:card;
-    Outline::box(b.x,b.y,b.w,b.h,8,bg,primary);
-    label(s,b.x+b.w/2,b.y+b.h/2,primary&&SettingsUI::darkLabel()?TFT_BLACK:TFT_WHITE,bg);
+void button(SettingsLayout::Box b,const char *s){
+    uint16_t bg=card;
+    Outline::box(b.x,b.y,b.w,b.h,8,bg);
+    label(s,b.x+b.w/2,b.y+b.h/2,SettingsUI::ink(),bg);
 }
 void setupPage(bool error=false){
     start();
@@ -48,14 +48,14 @@ void setupPage(bool error=false){
         label(cities[draft[i]].name,160,69+i*47,mint,navy);
     }
     button(save,"Save");
-    button(apply,"Save & use",true);
+    button(apply,"Save & use");
 }
 }
 static void overview(){
     start();
     button(SettingsLayout::back,"< Back");
     label("World Time",160,22,TFT_WHITE,navy,4);
-    button(SettingsLayout::help,"Edit",true);
+    button(SettingsLayout::help,"Edit");
     time_t epoch=time(nullptr);
     lastMinute=epoch/60;
     for(int i=0;i<3;i++){

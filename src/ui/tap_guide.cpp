@@ -116,9 +116,9 @@ void draw(){
     }
     for(int i=0;i<3;i++){
         int x=6+104*i;
-        uint16_t fill=i==0?Outline::focus:tile;
-        Outline::box(x,202,100,34,6,fill,i==0);
-        label(i==0?"Topics":i==1?"Previous":"Next",x+50,219,i==0&&SettingsUI::darkLabel()?TFT_BLACK:text,fill);
+        uint16_t fill=tile;
+        Outline::box(x,202,100,34,6,fill);
+        label(i==0?"Topics":i==1?"Previous":"Next",x+50,219,text,fill);
     }
 }
 }

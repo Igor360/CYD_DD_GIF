@@ -90,9 +90,9 @@ void button(SettingsLayout::Box b,const char *s,bool active=false){
         text(s,b.x+b.w/2,b.y+b.h/2,2,active?bg:TFT_WHITE,fill);
         return;
     }
-    uint16_t fill=active?Outline::focus:card;
-    Outline::box(b.x,b.y,b.w,b.h,8,fill,active);
-    text(s,b.x+b.w/2,b.y+b.h/2,2,active&&SettingsUI::darkLabel()?TFT_BLACK:TFT_WHITE,fill);
+    uint16_t fill=card;
+    Outline::box(b.x,b.y,b.w,b.h,8,fill);
+    text(s,b.x+b.w/2,b.y+b.h/2,2,SettingsUI::ink(),fill);
 }
 void formatTime(char *out,size_t size,uint64_t value){
     unsigned seconds=value/1000;
@@ -450,9 +450,9 @@ bool alert(bool pressed,int x,int y){
         }
         if(shown & 8)message+=(shown&7)?" + timer":"Timer finished";
         panel.drawString(message,160,90,4);
-        panel.fillRoundRect(40,152,240,56,5,menuPanelColor(Outline::focus));
+        panel.fillRoundRect(40,152,240,56,10,menuPanelColor(Outline::card));
         
-        panel.setTextColor(menuPanelColor(SettingsUI::darkLabel()?TFT_BLACK:TFT_WHITE),menuPanelColor(Outline::focus));panel.drawString("Dismiss",160,180,4);
+        panel.setTextColor(menuPanelColor(SettingsUI::ink()),menuPanelColor(Outline::card));panel.drawString("Dismiss",160,180,4);
     }else if(pressed && x>=40&&x<280&&y>=152&&y<208){
         shown=state.alerts=0;
         player.reset();

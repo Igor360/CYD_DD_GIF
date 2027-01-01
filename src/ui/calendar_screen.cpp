@@ -111,9 +111,8 @@ void drawCalendar(){
                 eventGlyph(cells[i].cp,10+x,64+22*line,fg);
             }
             const bool show=showAction(e);
-            if(show)Outline::box(6,eventButtonY,308,34,7,accent);
-            else tft.drawRoundRect(6,eventButtonY,308,34,7,accent);
-            tft.setTextColor(show?(light?TFT_WHITE:TFT_BLACK):accent,show?accent:bg);
+            Outline::box(6,eventButtonY,308,34,7,card);
+            tft.setTextColor(fg,card);
             tft.drawString(show?"Show on clock":"Hide from clock",160,181,2);
         }else tft.drawString("No events",160,106,2);
         const char *labels[]={"Back","Previous","Next"};
@@ -160,8 +159,8 @@ void drawCalendar(){
         tft.drawString("Back",56,220,2);
         if(pages>1)Outline::box(110,204,100,32,8,card);
         if(pages>1)tft.drawString(page?"Previous":"Next",160,220,2);
-        Outline::box(214,204,100,32,8,accent);
-        tft.setTextColor(bg,accent);
+        Outline::box(214,204,100,32,8,card);
+        tft.setTextColor(fg,card);
         tft.drawString(item.done?"Undo":"Done",264,220,2);
         return;
     }
@@ -290,9 +289,8 @@ void drawCalendar(){
     const char *labels[]={"Back",mode==Annual?"Month":"Year","Notes","Today"};
     for(int i=0;i<4;i++){
         int x=4+78*i;
-        if(i==3)Outline::box(x,203,74,33,7,light?0xdefb:accent,true);
-        else Outline::box(x,203,74,33,7,card);
-        tft.setTextColor(i==3&&SettingsUI::darkLabel()?TFT_BLACK:fg,i==3?(light?0xdefb:accent):card);
+        Outline::box(x,203,74,33,7,card);
+        tft.setTextColor(fg,card);
         tft.drawString(labels[i],x+37,219,2);
     }
     tft.setTextColor(fg,bg);

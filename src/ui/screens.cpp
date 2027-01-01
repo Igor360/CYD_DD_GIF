@@ -1,3 +1,4 @@
+#include "spinner.h"
 #include "graphics_style.h"
 #include "outline.h"
 #include "ui_palette.h"
@@ -149,7 +150,7 @@ static void notice(Surface &surface,const String &message,int y,bool installed,b
         surface.drawLine(34,y,39,y+5,mark);
         surface.drawLine(39,y+5,49,y-6,mark);
     }else{
-        surface.fillCircle(41,y,4,mark);
+        Spinner::draw(surface,41,y,0,resolve(Outline::line),resolve(SettingsUI::muted),mark);
     }
     surface.setTextColor(resolve(Outline::text),card);
     surface.drawString(message,172,y,surface.textWidth(message,2)>228?1:2);
@@ -157,7 +158,13 @@ static void notice(Surface &surface,const String &message,int y,bool installed,b
 
 void drawLoadingScreen(const char *message){
     clearCanvas(Outline::base);
-    notice(tft,message,120,false,false);
+    tft.setFreeFont(nullptr);
+    tft.setTextSize(1);
+    tft.setTextDatum(MC_DATUM);
+    Outline::box(48,78,224,84,12,Outline::card);
+    Spinner::draw(tft,160,104,0,Outline::line,SettingsUI::muted,Outline::focus);
+    tft.setTextColor(Outline::text,Outline::card);
+    tft.drawString(message,160,139,tft.textWidth(message,2)>206?1:2);
     presentDisplay();
 }
 
@@ -175,8 +182,8 @@ void drawSyncOverlay( const String &msg, bool okButton ) {
         // Error state — message near top, OK button below
         tft.setTextColor( SettingsUI::ink() );
         tft.drawString( msg, 160, 112, 2 );
-        tft.fillRoundRect( 110, 134, 100, 24, 4, SettingsUI::accent() );
-        tft.setTextColor( SettingsUI::onAccent() );
+        tft.fillRoundRect( 110, 134, 100, 24, 4, Outline::raised );
+        tft.setTextColor(SettingsUI::ink(),Outline::raised);
         tft.drawString( "OK", 160, 146, 2 );
     }
     else {
@@ -221,7 +228,20 @@ void scanWifiNetworks() {
         WiFi.disconnect( false );
     }
 
-    int n = WiFi.scanNetworks();
+    int n = WiFi.scanNetworks(true);
+    const unsigned long started=millis();
+    unsigned frame=0;
+    while(n==WIFI_SCAN_RUNNING){
+        delay(15);
+        n=WiFi.scanComplete();
+        const unsigned long elapsed=millis()-started;
+        if(elapsed>=20000UL)break;
+        if(elapsed/80!=frame){
+            frame=elapsed/80;
+            Spinner::draw(panel,160,104,frame,menuPanelColor(Outline::line),
+                          menuPanelColor(SettingsUI::muted),menuPanelColor(Outline::focus));
+        }
+    }
     wifiCount = 0;
 
     if ( n > 0 ) {
@@ -392,8 +412,8 @@ void drawCoordInputScreen() {
     tft.drawRoundRect( bw + 5, by, bw - 5, bh, 4, SettingsUI::ink() );
     tft.drawString( !coordEditingLon ? "LON >" : "< LAT", bw + 5 + ( bw - 5 ) / 2, by + 18 );
 
-    tft.setTextColor(SettingsUI::onAccent(),SettingsUI::accent());
-    Outline::box(2 * bw + 5, by, bw - 5, bh, 8, SettingsUI::accent());
+    tft.setTextColor(SettingsUI::ink());
+    tft.drawRoundRect(2 * bw + 5, by, bw - 5, bh, 4, SettingsUI::ink());
     tft.drawString( "SAVE", 2 * bw + 5 + ( bw - 5 ) / 2, by + 18 );
 
     tft.setTextColor( SettingsUI::ink() );
@@ -419,8 +439,8 @@ static void lookupCard(bool city){
     tft.setTextColor(ink(),panelColor());
     tft.drawString(name,160,116,tft.textWidth(name,4)>274?2:4);
     if(city)tft.drawString(lookupTimezone,160,156,2);
-    Outline::box(40,205,105,30,9,accent());
-    tft.setTextColor(onAccent(),accent());
+    Outline::box(40,205,105,30,9,panelColor());
+    tft.setTextColor(ink(),panelColor());
     tft.drawString(city?"Save":"Next",92,220,2);
     Outline::box(155,205,105,30,9,panelColor());
     tft.setTextColor(ink(),panelColor());
@@ -483,8 +503,8 @@ void drawCustomCountryInput() {
     tft.drawRoundRect( 2 * bw + 2, by, bw - 4, bh, 4, Outline::line );
     tft.drawString( "Del", 2 * bw + bw / 2, by + 18 );
 
-    tft.setTextColor(SettingsUI::onAccent(),SettingsUI::accent());
-    Outline::box(3 * bw + 2, by, bw - 4, bh, 8, SettingsUI::accent());
+    tft.setTextColor(SettingsUI::ink());
+    tft.drawRoundRect(3 * bw + 2, by, bw - 4, bh, 4, SettingsUI::ink());
     tft.drawString( "SRCH", 3 * bw + bw / 2, by + 18 );
 
     tft.setTextColor( SettingsUI::ink() );
@@ -665,7 +685,7 @@ void drawRegionalScreen(){
         text(tz,55,165,ink(),base());
         button(zone(0),"+");button(zone(1),"-");drawRegionalDstButton();
     }
-    button(action,regionAutoMode?"Sync location":"Choose location",true);
+    button(action,regionAutoMode?"Sync location":"Choose location");
 }
 void clearSyncOverlay(){drawRegionalScreen();}
 static void locationList(bool cities){
@@ -683,7 +703,7 @@ static void locationList(bool cities){
         String s=cities?page.label(first+i):String(countries[first+i].name);
         button({6,57+30*i,246,27},s);
     }
-    button({6,207,246,29},"Custom lookup",true);
+    button({6,207,246,29},"Custom lookup");
     if(first)button({260,46,55,49},"Up");
     button({260,111,55,49},"Back");
     if(first+5<total)button({260,181,55,49},"Down");
@@ -696,7 +716,7 @@ void drawLocationConfirm(){
     row(50,"City",selectedCity);
     row(97,"Country",selectedCountry);
     row(144,"Time zone",selectedTimezone);
-    button(action,"Save location",true);
+    button(action,"Save location");
 }
 
 void drawCustomCityInput() {
@@ -762,8 +782,8 @@ void drawCustomCityInput() {
     tft.drawString( "Del", 2 * bw + bw / 2, by + 18 );
 
     // 4. City lookup
-    tft.setTextColor(SettingsUI::onAccent(),SettingsUI::accent());
-    Outline::box(3 * bw + 2, by, bw - 4, bh, 8, SettingsUI::accent());
+    tft.setTextColor(SettingsUI::ink());
+    tft.drawRoundRect(3 * bw + 2, by, bw - 4, bh, 4, SettingsUI::ink());
     tft.drawString( "SRCH", 3 * bw + bw / 2, by + 18 );
 
     // 5. BACK (Red/orange - city-specific)
@@ -783,7 +803,7 @@ void drawFirmwareScreen(){
     text("Install mode",160,138,ink(),base());
     button(installMode(0),"Automatic",otaInstallMode==0);
     button(installMode(1),"Manual",otaInstallMode==1);
-    button(action,updateAvailable?"Install update":*VERSION_CHECK_URL?"Check now":"OTA disabled",updateAvailable||*VERSION_CHECK_URL);
+    button(action,updateAvailable?"Install update":*VERSION_CHECK_URL?"Check now":"OTA disabled");
 }
 void drawMenuColors(){
     using namespace SettingsUI;
@@ -866,10 +886,10 @@ void drawInitialSetup() {
         if(r!=5 && i>=wifiCount) continue;
         Box b=network(r);
         bool other=r==5;
-        uint16_t bg=other?WifiUI::primary():surface();
-        Outline::box(b.x,b.y,b.w,b.h,5,bg,other);
+        uint16_t bg=surface();
+        Outline::box(b.x,b.y,b.w,b.h,5,bg);
         tft.setTextDatum(ML_DATUM);
-        tft.setTextColor(other?(SettingsUI::darkLabel()?TFT_BLACK:TFT_WHITE):ink(),bg);
+        tft.setTextColor(ink(),bg);
         tft.drawString(other?String("+  Other network"):shorten(wifiSSIDs[i],208),16,b.y+14,2);
         if(!other) tft.drawString(">",235,b.y+14,2);
     }
@@ -920,7 +940,7 @@ void drawKeyboardScreen() {
     tile(action(1),keyboardNumbers?"ABC":"123");
     tile(action(2),"Del");
     tile(action(3),"Back");
-    tile(action(4),pass?"Join":"Next",true);
+    tile(action(4),pass?"Join":"Next");
     tft.setTextColor(SettingsUI::ink());
 }
 

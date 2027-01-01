@@ -49,12 +49,12 @@ void draw(const Message &item){
 
         tft.setTextColor(mint,slate);
         tft.drawString("Decline",82,206,2);
-        Outline::box(166,181,144,50,10,Outline::focus,true);
-        tft.setTextColor(SettingsUI::darkLabel()?TFT_BLACK:mint,Outline::focus);
+        Outline::box(166,181,144,50,10,slate);
+        tft.setTextColor(mint,slate);
         tft.drawString("Confirm",238,206,2);
     }else{
-        Outline::box(10,181,300,50,10,Outline::focus,true);
-        tft.setTextColor(SettingsUI::darkLabel()?TFT_BLACK:TFT_WHITE,Outline::focus);
+        Outline::box(10,181,300,50,10,slate);
+        tft.setTextColor(mint,slate);
         tft.drawString("Dismiss",160,206,2);
     }
     presentDisplay();

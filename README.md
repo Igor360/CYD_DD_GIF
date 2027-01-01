@@ -83,7 +83,7 @@ Choose **Settings → Watch Faces → New Year Light** for a white countdown fac
 
 ## Dark interface
 
-The dashboard retains its two columns, shortcuts and event banner. Seconds match the time on both black and light dashboards. Weather readings and the week use muted secondary text. Dark mode uses rounded graphite cards, orange actions, white labels, compact controls and fine dividers. Loading messages, installation confirmations and alerts share the menu palette. Panel calibration retains its reference swatches. The browser keeps its own palette. Alternate color themes and illustrated watch faces remain available.
+The dashboard retains its two columns, shortcuts and event banner. Seconds match the time on both black and light dashboards. Weather readings and the week use muted secondary text. Dark mode uses rounded graphite cards, orange selection indicators, white labels, compact controls and fine dividers. Loading messages, installation confirmations and alerts share the menu palette. Panel calibration retains its reference swatches. The browser keeps its own palette. Alternate color themes and illustrated watch faces remain available.
 
 ## On-screen tap guide
 

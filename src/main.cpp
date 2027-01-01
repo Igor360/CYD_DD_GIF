@@ -440,13 +440,29 @@ void loop() {
     static int clockFaceIndex=0;
     static bool compactDate=false;
     // Forecast subpages leave clockFaceIndex untouched. Remember which clock owns this visit.
+    static bool preferGif=true, runningGif=false;
     static ScreenState forecastOrigin=CLOCK;
     static bool calendarFromSettings=false;
     if(currentState!=MONTH_CALENDAR)calendarFromSettings=false;
     auto enterForecast=[&](int day){
         forecastOrigin=currentState;
+        if(runningGif){stopGif();runningGif=false;}
         currentState=WEEK_WEATHER;
+        if(weatherCity!=cityName){
+            weatherCity=cityName;
+            initialWeatherFetched=false;
+        }
+        if(cityName!="" && WiFi.status()==WL_CONNECTED &&
+           forecastNeedsFetch(initialWeatherFetched,weekly.ready,lastWeatherUpdate,
+                              millis(),WEATHER_UPDATE_INTERVAL)){
+            showBusy("Loading forecast");
+            fetchWeatherData();
+            if(initialWeatherFetched && weekly.ready)lastWeatherUpdate=millis();
+        }
         openWeek(day);
+        // Network latency should not consume the user's menu timeout.
+        lastTouchTime=millis();
+        repaint=true;
     };
     auto exitForecast=[&](){
         currentState=forecastOrigin;
@@ -477,7 +493,6 @@ void loop() {
         restorePending=false;
         showHome();
     }
-    static bool preferGif=true, runningGif=false;
     clockWebPoll();
     static bool agendaLoaded=false;
     if(!agendaLoaded)agendaLoaded=Agenda::load();
@@ -665,7 +680,6 @@ void loop() {
         }else if(currentState==WEEK_WEATHER){
             if(touchWeek(x,y))exitForecast();
         }else if(currentState==CLOCK && x<ClockGif::width && y<66){
-            if(runningGif){stopGif();runningGif=false;}
             enterForecast(-1);
         }else if(currentState==MONTH_CALENDAR && notesVisible() && NoteList::rowAt(y)>=0){
             repaint=false;
