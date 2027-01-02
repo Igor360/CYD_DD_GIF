@@ -204,8 +204,7 @@ static void statusCard(String title,String detail,bool error=false){
     const uint16_t c=error?0xf984:accent();
     tft.fillRoundRect(138,75,44,4,2,c);
     while(tft.textWidth(detail,2)>274 && detail.length())detail.remove(detail.length()-1);
-    tft.setTextColor(c,panelColor());
-    tft.drawString(title,160,109,2);
+    Outline::heading(title,160,109,c,panelColor(),2);
     tft.setTextColor(ink(),panelColor());
     tft.drawString(detail,160,148,2);
     presentDisplay();
@@ -535,12 +534,12 @@ static void header(const char *title){
     clearCanvas(base());
     tft.setFreeFont(nullptr);tft.setTextSize(1);tft.setTextDatum(MC_DATUM);
     button(back,"< Back");
-    text(title,160,22,ink(),base(),2);
+    Outline::heading(title,160,22,ink(),base(),2);
     tft.drawFastHLine(6,40,308,Outline::line);
 }
 static void row(int y,const char *name,String value){
     Outline::box(6,y,308,40,8,panelColor());
-    text(name,57,y+20,ink(),panelColor());
+    Outline::heading(name,57,y+20,ink(),panelColor());
     text(value,206,y+20,accent(),panelColor(),2,202);
 }
 static void symbol(int id,int x,int y,uint16_t c){
@@ -576,20 +575,20 @@ int SettingsLayout::menuPage=0;
 void drawSettingsScreen(){
     using namespace SettingsUI;
     header("");
-    text("Settings",160,13,ink(),base(),2);
+    Outline::heading("Settings",160,13,ink(),base(),2);
     button(previousPage,"<");
     button(nextPage,">");
-    text(String(menuPage+1)+" / 4",160,29,accent(),base(),1);
+    text(String(menuPage+1)+" / "+String(menuPages),160,29,accent(),base(),1);
     button(help,"Guide");
     const char *names[]={"Watch Faces","World Time","Alarm","Timer","Stopwatch",
-                         "Wi-Fi","Weather","Forecast","Calendar","Regional","Graphics","Firmware","Calibrate"};
+                         "Wi-Fi","Weather","Forecast","Calendar","Regional","Graphics","Firmware","Calibrate","Notes"};
     const char *hint[]={"Choose your clock","Saved cities","Daily alarms","Countdown and presets",
-        "Time and splits","Network setup","Location and units","Hourly and daily","Events and notes",
-        "City and time zone","Colors and brightness","Version and updates","Touch alignment"};
-    for(int row=0;row<4;row++){
+        "Time and splits","Network setup","Location and units","Hourly and daily","Dates and events",
+        "City and time zone","Colors and brightness","Version and updates","Touch alignment","To-dos and saved notes"};
+    for(int row=0;row<menuRows;row++){
         int i=items[menuPage][row];
         if(i<0)break;
-        auto b=menuRow(menuPage,row);
+        auto b=menuRow(row);
         int x=27,y=b.y+b.h/2;
         const uint16_t surface=panelColor();
         const uint16_t secondary=light()?0x528a:SettingsUI::muted;
@@ -616,12 +615,18 @@ void drawSettingsScreen(){
             tft.drawFastHLine(x-10,y-4,21,glyph);
             for(int dx=-6;dx<=6;dx+=12)tft.fillRect(x+dx-1,y-11,3,5,glyph);
             for(int j=0;j<6;j++)tft.fillRect(x-7+j%3*6,y-1+j/3*5,3,3,j==4?glyph:ink());
+        }else if(i==notesId){
+            tft.drawRoundRect(x-10,y-11,21,23,4,glyph);
+            for(int dy=-5;dy<=5;dy+=5){
+                tft.fillRect(x-6,y+dy,2,2,glyph);
+                tft.drawFastHLine(x-1,y+dy,8,glyph);
+            }
         }else if(i==9){
             tft.drawCircle(x,y-3,7,glyph);tft.fillCircle(x,y-3,2,glyph);
             tft.drawLine(x-6,y+1,x,y+10,glyph);tft.drawLine(x+6,y+1,x,y+10,glyph);
         }else symbol(i<7?i-5:i-7,x,y,glyph);
         tft.setTextDatum(ML_DATUM);
-        text(names[i],56,y-9,ink(),surface,2);
+        Outline::heading(names[i],56,y-9,ink(),surface,2);
         text(hint[i],56,y+10,secondary,surface,2);
         tft.setTextDatum(MC_DATUM);
         tft.drawLine(288,y-5,293,y,secondary);
@@ -871,7 +876,7 @@ static void header(const String &title,const String &detail) {
     tft.setTextSize(1);
     tft.setTextDatum(ML_DATUM);
     tft.setTextColor(SettingsUI::ink(),SettingsUI::base());
-    tft.drawString(title,9,17,2);
+    Outline::heading(title,9,17,SettingsUI::ink(),SettingsUI::base());
     tft.setTextDatum(MR_DATUM);
     tft.setTextColor(SettingsUI::light() ? TFT_DARKGREY : TFT_WHITE,SettingsUI::base());
     tft.drawString(shorten(detail,165),311,17,2);

@@ -15,4 +15,5 @@ struct Item {
 bool read(int slot,Item &item);
 bool write(int slot,const Item &item);
 extern bool changed;
+extern uint32_t generation;
 }

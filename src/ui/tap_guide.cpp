@@ -14,7 +14,7 @@ const Zone mapKeys[]={
     {6,111,145,48,"Animation","Tap the animation to play the next one."},
     {156,32,158,35,"Time","Tap for 12/24 h. Double-tap for World Time."},
     {156,71,158,28,"Seconds","Tap below the digital time to toggle seconds."},
-    {156,103,158,28,"Date / week","Open the calendar, events and notes."},
+    {156,103,158,28,"Date / week","Open the calendar and events."},
     {156,135,82,24,"City","Open Regional settings."},
     {242,135,72,24,"Gear","Open Settings and Watch Faces."}
 };
@@ -51,7 +51,7 @@ const Page pages[]={
         {"Year","Pick a month from the grid"},
         {"Dotted date","Read events for that day"}}},
     {"To-dos",{
-        {"Notes","Open from the calendar"},
+        {"Notes","Settings > Notes"},
         {"Swipe up/down","Scroll through the list"},
         {"Checkbox","Complete or reopen a task"},
         {"Note text","Read the full note"}}},
@@ -92,7 +92,7 @@ void draw(){
     }
     char counter[16];snprintf(counter,sizeof counter,"%d / %d",page+1,total);
     label(counter,280,15,hint,bg);
-    label(page?pages[page-1].title:"Dashboard map",75,15,accent,bg);
+    Outline::heading(page?pages[page-1].title:"Dashboard map",75,15,accent,bg);
     if(!page){
         for(int i=0;i<8;i++){
             const auto &z=mapKeys[i];

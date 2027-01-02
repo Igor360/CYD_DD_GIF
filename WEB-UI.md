@@ -1,5 +1,6 @@
 # Clock control over Wi-Fi
 
+See [API.md](API.md) for the full route list and [PLANNER-API.md](PLANNER-API.md) for task and event examples.
 This is the 320 × 240 ST7789 dual-USB ESP32-2432S028R project. It uses the existing 4 MB layout with an additional 64 KiB data partition in the unused space at 0x3f0000. Both 1984 KiB OTA slots and NVS stay at their previous addresses.
 
 ## Install once over USB
@@ -73,7 +74,7 @@ curl -i 'http://192.168.1.42/api/notify' \
   --data '{"title":"Home","message":"Front door opened","duration":15}'
 ```
 
-Use the clock's local IP. This token only authorizes POST /api/notify. The original X-Clock-Code also still works. Replace or revoke the token in the same web panel using the current login code. Replacing it invalidates the old token immediately. Erasing NVS removes it. Local HTTP sends the token in clear text, so use only trusted Wi-Fi and never forward the port publicly.
+Use the clock's local IP. This token authorizes POST `/api/notify` and `/api/notify/verify` only. The original X-Clock-Code also still works. Replace or revoke the token in the same web panel using the current login code. Replacing it invalidates the old token immediately. Erasing NVS removes it. Local HTTP sends the token in clear text, so use only trusted Wi-Fi and never forward the port publicly.
 
 ## Confirmation notifications
 

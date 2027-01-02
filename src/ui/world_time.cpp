@@ -41,7 +41,7 @@ void button(SettingsLayout::Box b,const char *s){
 void setupPage(bool error=false){
     start();
     button(SettingsLayout::back,"< Back");
-    label(error?"Save failed":"World Time",160,22,error?0xfb8e:TFT_WHITE,navy,4);
+    Outline::heading(error?"Save failed":"World Time",160,22,error?0xfb8e:TFT_WHITE,navy,4);
     for(int i=0;i<3;i++){
         button(arrow(i,0),"<");
         button(arrow(i,1),">");
@@ -54,7 +54,7 @@ void setupPage(bool error=false){
 static void overview(){
     start();
     button(SettingsLayout::back,"< Back");
-    label("World Time",160,22,TFT_WHITE,navy,4);
+    Outline::heading("World Time",160,22,TFT_WHITE,navy,4);
     button(SettingsLayout::help,"Edit");
     time_t epoch=time(nullptr);
     lastMinute=epoch/60;

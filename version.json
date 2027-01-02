@@ -1,7 +1,7 @@
 {
-  "version": "3.0.13",
+  "version": "3.0.14",
   "download_url": "",
-  "changelog": "Calendar and Forecast tiles in Settings, with shared theme colors and rounded controls for calendars, weather and to-dos.",
+  "changelog": "Agenda watch face, JSON APIs for to-dos and calendar events, and a local API reference with curl examples.",
   "min_version": "2.0.0",
   "force_update": false
 }

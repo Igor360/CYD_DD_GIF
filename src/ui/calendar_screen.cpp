@@ -1,3 +1,7 @@
+#include "agenda_face.h"
+#include "icons.h"
+#include "../net/week_data.h"
+extern bool is12hFormat,initialWeatherFetched;
 #include "ukraine_flag.h"
 #include "outline.h"
 #include "../data/events.h"
@@ -94,7 +98,7 @@ void drawCalendar(){
         if(agendaIndex>=count)agendaIndex=0;
         displayedSlot=count?slots[agendaIndex]:-1;
         displayedVersion=count?Agenda::entries[displayedSlot].version:0;
-        tft.drawString(agendaDate,160,17,4);
+        Outline::heading(agendaDate,160,17,fg,bg,4);
         tft.drawFastHLine(8,36,304,muted);
         if(count){
             const auto &e=Agenda::entries[slots[agendaIndex]];
@@ -134,8 +138,16 @@ void drawCalendar(){
         }
         int count=NoteLayout::layout(item.text,cells);
         pages=count?1+cells[count-1].y/7:1;
-        tft.drawString(item.done?"Completed":"To-do",160,16,2);
-        tft.drawFastHLine(8,31,304,muted);
+        tft.fillCircle(15,16,4,item.done&&!light?Outline::success:accent);
+        tft.setTextDatum(ML_DATUM);
+        Outline::heading(item.done?"Completed":"To-do",28,16,fg,bg,2);
+        tft.setTextDatum(MC_DATUM);
+        if(pages>1){
+            char counter[20];
+            snprintf(counter,sizeof counter,"%d / %d",page+1,pages);
+            tft.drawString(counter,278,16,2);
+        }
+        tft.drawFastHLine(8,31,304,card);
         for(int i=0;i<count;i++){
             auto &c=cells[i];
             if(c.y/7!=page)continue;
@@ -169,14 +181,25 @@ void drawCalendar(){
         total=rowCount=0;
         bool failed=false;
         if(noteError)tft.drawString(noteError,160,19,2);
-        else {
-            tft.drawString("To-dos & notes",160,19,4);
-            // drawFlag(277,9,32,10);
-        }
+        int completed=0;
         Notes::Item item{};
         for(int i=0;i<Notes::capacity;i++){
             if(!Notes::read(i,item)){failed=true;break;}
-            if(item.version)visible[total++]={i,item.version};
+            if(item.version){
+                visible[total++]={i,item.version};
+                if(item.done)++completed;
+            }
+        }
+        if(!noteError){
+            Outline::heading("To-dos",56,18,fg,bg,4);
+            if(total && !failed){
+                char progress[24];
+                snprintf(progress,sizeof progress,"%d of %d done",completed,total);
+                tft.drawString(progress,213,12,2);
+                const uint16_t bar=completed==total && !light?Outline::success:accent;
+                tft.fillRoundRect(118,25,190,5,2,card);
+                if(completed)tft.fillRoundRect(118,25,190*completed/total,5,2,bar);
+            }
         }
         if(offset>total-pageRows)offset=total>pageRows?total-pageRows:0;
         constexpr int textX=NoteList::textX;
@@ -217,9 +240,29 @@ void drawCalendar(){
                 }
                 if(icon.x+16>inkWidth)inkWidth=icon.x+16;
             }
+            if(!inkWidth){
+                int n=NoteLayout::layout(item.text,cells);
+                for(int k=0;k<n && k<21;k++){
+                    eventGlyph(k==20 && n>21?0x2026:cells[k].cp,textX+k*12,y-3,item.done?muted:fg);
+                    inkWidth+=12;
+                }
+            }
             if(item.done && inkWidth)tft.drawFastHLine(textX-1,y+8,inkWidth+2,fg);
         }
-        if(failed || !rowCount)tft.drawString(failed?"Notes unavailable":"Add notes in the web UI",160,110,2);
+        if(failed || !rowCount){
+            if(!rowCount){
+                Outline::heading(failed?"Notes unavailable":"No tasks yet",160,103,fg,bg,4);
+                tft.setTextColor(muted,bg);
+                tft.drawString(failed?"Reopen Notes to retry":"Add a task in the web or desktop app",160,134,2);
+            }else{
+                tft.setTextColor(fg,bg);
+                tft.drawString("Unable to load more notes",160,NoteList::top+rowCount*NoteList::rowHeight+15,2);
+            }
+            Outline::box(4,203,74,33,8,card);
+            tft.setTextColor(fg,card);
+            tft.drawString("Back",41,219,2);
+            return;
+        }
         if(total>pageRows){
             tft.fillRect(308,NoteList::top,4,NoteList::height,muted);
             tft.fillRect(308,NoteList::top+NoteList::height*offset/total,4,NoteList::height*pageRows/total,accent);
@@ -229,13 +272,13 @@ void drawCalendar(){
         const char *buttons[]={"Back","Up",range,"Down"};
         for(int i=0;i<4;i++){
             bool off=(i==1 && !offset)||(i==3 && offset+rowCount>=total);
-            Outline::box(4+79*i,203,74,33,8,card);
-            tft.setTextColor(off?muted:i==2?accent:fg,card);
+            if(i!=2)Outline::box(4+79*i,203,74,33,8,card);
+            tft.setTextColor(off?muted:fg,i==2?bg:card);
             tft.drawString(buttons[i],41+79*i,219,2);
         }
         return;
     }
-    tft.drawString(title,160,19,tft.textWidth(title,4)>212?2:4);
+    Outline::heading(title,160,19,fg,bg,tft.textWidth(title,4)>212?2:4);
     for(int side=-1;side<=1;side+=2){
         int x=160+side*133;
         Outline::box(x-21,3,43,32,8,card);
@@ -286,15 +329,21 @@ void drawCalendar(){
     }
     tft.drawFastHLine(7,58,306,muted);
     }
-    const char *labels[]={"Back",mode==Annual?"Month":"Year","Notes","Today"};
-    for(int i=0;i<4;i++){
-        int x=4+78*i;
-        Outline::box(x,203,74,33,7,card);
+    const char *labels[]={"Back",mode==Annual?"Month":"Year","Today"};
+    for(int i=0;i<3;i++){
+        int x=6+104*i;
+        Outline::box(x,203,100,33,7,card);
         tft.setTextColor(fg,card);
-        tft.drawString(labels[i],x+37,219,2);
+        tft.drawString(labels[i],x+50,219,2);
     }
     tft.setTextColor(fg,bg);
 }
+}
+void openNotes(){
+    mode=List;
+    offset=0;
+    noteError=nullptr;
+    drawCalendar();
 }
 void openCalendar(){
     mode=Monthly;
@@ -367,7 +416,7 @@ bool calendarBack(int x,int y){
     if(mode==List){
         noteError=nullptr;
         if(y>=200){
-            if(x<80){mode=Monthly;drawCalendar();}
+            if(x<80)return true;
             else if(x<160)scrollNotes(-1);
             else if(x>=238)scrollNotes(1);
         }
@@ -387,9 +436,8 @@ bool calendarBack(int x,int y){
         return false;
     }
     if(y>=200){
-        if(x<80)return true;
-        if(x<160)mode=mode==Annual?Monthly:Annual;
-        else if(x<238){mode=List;offset=0;noteError=nullptr;}
+        if(x<108)return true;
+        if(x<212)mode=mode==Annual?Monthly:Annual;
         else {openCalendar();return false;}
     }else if(y<39 && (x<55 || x>=265)){
         int step=x<55?-1:1;
@@ -484,4 +532,144 @@ bool updateEventBanner(const struct tm &ti,bool redraw,EventBanner::View screen)
     for(int j=0;j<box.columns()&&start+j<n;j++)
         eventGlyph(cells[start+j].cp,box.x+15+j*12,box.y+1,TFT_WHITE);
     return true;
+}
+
+namespace AgendaFace {
+namespace {
+int chosen=0,count=0,slots[Agenda::capacity];
+char dayKey[12]{};
+int pending(){
+    static int value=-1;
+    static uint32_t seen=0;
+    if(value<0 || seen!=Notes::generation){
+        Notes::Item item{};
+        value=0;
+        for(int i=0;i<Notes::capacity;i++){
+            if(!Notes::read(i,item)){value=-1;return -1;}
+            if(item.version && !item.done)++value;
+        }
+        seen=Notes::generation;
+    }
+    return value;
+}
+int minutes(const char *s){
+    return *s && Agenda::validTime(s)?60*atoi(s)+atoi(s+3):-1;
+}
+void solar(int now){
+    const uint16_t bg=0x1129;
+    tft.fillRoundRect(12,169,296,66,11,bg);
+    int rise=-1,set=-1,tomorrow=-1;
+    if(initialWeatherFetched && weekly.ready){
+        for(int i=0;i<7;i++)if(!strcmp(dayKey,weekly.days[i].date)){
+            rise=minutes(weekly.days[i].sunrise);
+            set=minutes(weekly.days[i].sunset);
+            if(i<6)tomorrow=minutes(weekly.days[i+1].sunrise);
+        }
+    }
+    bool valid=rise>=0 && set>rise;
+    bool daylight=valid && now>=rise && now<set;
+    int targetTime=!valid?-1:now<rise?rise:daylight?set:tomorrow<0?-1:1440+tomorrow;
+    tft.drawFastHLine(23,213,91,0x73ae);
+    int marker=daylight?80*(now-rise)/(set-rise):0;
+    for(int i=0;i<=80;i++){
+        int y=213-i*(80-i)/55;
+        tft.drawPixel(28+i,y,0xbfff);
+        if(daylight && i==marker)tft.fillCircle(28+i,y,4,0xff28);
+    }
+    tft.setTextDatum(ML_DATUM);
+    tft.setTextColor(TFT_WHITE,bg);
+    char line[40];
+    if(targetTime<0){
+        tft.drawString("Forecast",130,191,4);
+        tft.drawString("Tap for weather",130,216,2);
+    }else{
+        int left=targetTime-now;
+        int h=targetTime/60%24;
+        snprintf(line,sizeof line,"%02d:%02d%s",is12hFormat?(h+11)%12+1:h,targetTime%60,
+                 is12hFormat?(h<12?" AM":" PM"):"");
+        tft.drawString(line,130,190,4);
+        snprintf(line,sizeof line,"%s in %dh %02dm",daylight?"Sunset":"Sunrise",left/60,left%60);
+        tft.drawString(line,130,218,2);
+    }
+    tft.drawString(">",289,201,2);
+}
+}
+void draw(const tm &local){
+    clearCanvas(TFT_BLACK);
+    bannerShown=false;
+    tft.setFreeFont(nullptr);
+    tft.setTextSize(1);
+    tft.setTextDatum(MC_DATUM);
+    char line[40];
+    strftime(line,sizeof line,"%Y-%m-%d",&local);
+    bool newDay=strcmp(line,dayKey)!=0;
+    strcpy(dayKey,line);
+    count=Agenda::indices(dayKey,slots,true);
+    int now=local.tm_hour*60+local.tm_min;
+    static int previousMinute=-1;
+    static int previousCount=-1;
+    if(newDay || chosen>=count || previousMinute!=now ||
+       count!=previousCount){
+        chosen=0;
+        for(int i=0;i<count;i++)if(minutes(Agenda::entries[slots[i]].time)>=now){chosen=i;break;}
+    }
+    previousMinute=now;
+    previousCount=count;
+    int tasks=pending();
+    tft.setTextColor(0xc47f,TFT_BLACK);
+    snprintf(line,sizeof line,"%d",tasks);
+    tft.drawString(tasks<0?"-":line,40,32,6);
+    tft.drawString("To-dos",40,67,2);
+    tft.setTextColor(TFT_WHITE,TFT_BLACK);
+    strftime(line,sizeof line,"%a %d %b",&local);
+    constexpr int timeCenter=188;
+    tft.drawString(line,timeCenter,14,2);
+    tft.fillRoundRect(283,4,32,32,9,0x2125);
+    drawSettingsGear(292,13,TFT_WHITE);
+    if(count)tft.fillCircle(126,13,4,0xf986);
+    strftime(line,sizeof line,is12hFormat?"%I:%M":"%H:%M",&local);
+    tft.drawString(line,timeCenter,51,6);
+    if(is12hFormat)tft.drawString(local.tm_hour<12?"AM":"PM",282,54,2);
+    const uint16_t card=0x392b;
+    tft.fillRoundRect(5,80,310,85,12,card);
+    tft.fillRoundRect(38,91,3,62,1,0x565f);
+    tft.setTextColor(TFT_WHITE,card);
+    if(count){
+        const auto &e=Agenda::entries[slots[chosen]];
+        if(count>1){tft.drawString("<",20,122,4);tft.drawString(">",299,122,4);}
+        snprintf(line,sizeof line,"%d / %d",chosen+1,count);
+        tft.drawString(line,252,98,2);
+        tft.setTextDatum(ML_DATUM);
+        tft.drawString(*e.time?e.time:"All day",50,98,4);
+        int n=NoteLayout::layout(e.title,cells);
+        for(int i=0;i<n && i<38;i++)
+            eventGlyph(i==37 && n>38?0x2026:cells[i].cp,50+12*(i%19),111+22*(i/19),TFT_WHITE);
+    }else{
+        tft.drawString("No events to show",166,112,2);
+        tft.drawString("Open calendar  >",166,137,2);
+    }
+    solar(now);
+    tft.setTextDatum(MC_DATUM);
+}
+void tap(Target action){
+    if((action==Previous || action==Next) && count>1){
+        chosen=cycle(chosen,action==Next?1:-1,count);
+        return;
+    }
+    followToday=true;
+    readDate();
+    view=today;
+    mode=Monthly;
+    if(action==NotesList){openNotes();return;}
+    else if(action!=Calendar && count){
+        strcpy(agendaDate,dayKey);
+        int all[Agenda::capacity];
+        int n=Agenda::indices(dayKey,all);
+        for(int i=0;i<n;i++)if(all[i]==slots[chosen]){
+            agendaIndex=i;saveFailed=false;mode=EventDay;break;
+        }
+    }
+    drawCalendar();
+}
+bool browse(Target action){return (action==Previous || action==Next) && count>1;}
 }

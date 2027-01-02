@@ -1,5 +1,6 @@
-See [WEB-UI.md](WEB-UI.md) for the local weather and GIF controls and the POST `/api/notify` notification API.
-See [confirmation notifications](WEB-UI.md#confirmation-notifications) for the interactive webhook API and Python example.
+See the [local API reference](API.md) for authentication, endpoints and examples, or the [web UI guide](WEB-UI.md) for browser controls.
+[Desktop client for macOS, Windows and Linux](examples/clock-client/README.md#desktop-app)
+[Python mini project for controlling your clock from another computer](examples/clock-client/README.md)
 
 # Cheap Yellow Display Data Display
 #### (a.k.a. CYD_DD)
@@ -8,7 +9,7 @@ A "desk ornament" using the infamous Cheap Yellow Display to show time, date, mo
 
 ## Supported display
 
-Version **3.0.13** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
+Version **3.0.14** is optimized for the **ESP32-2432S028R dual-USB CYD with an ST7789 display controller** and XPT2046 resistive touch. Check your panel controller before flashing. Boards sold under the same model number can use different controllers.
 
 The project uses TFT_eSPI with `ST7789_DRIVER`, RGB color order and a 20 MHz HSPI display clock. The native panel size is 240 × 320 pixels. The firmware rotates it to **320 × 240 landscape**. Keep the native width and height in [include/User_Setup.h](include/User_Setup.h). PlatformIO loads this file for both the firmware and TFT_eSPI.
 
@@ -145,11 +146,15 @@ Use the three icons above the dashboard clock or open their rows in Settings. Al
 
 The timer and stopwatch run across screen changes and reset on reboot. Alerts wake the display and remain visible until you tap **Dismiss**. They are visual by default. For an attached passive buzzer, define `CLOCK_BUZZER_PIN` with the connected GPIO in PlatformIO build flags. The clock checks alerts in its main loop, so blocking network calls can delay them.
 
+## v3.0.14
+
+The Agenda watch face brings to-dos, events and solar times together. Use the [JSON planner API](PLANNER-API.md) to manage tasks and events. The [API reference](API.md) covers all local routes.
+
 ## v3.0.13
 
 Calendar and Forecast rows in Settings, with shared theme colors and rounded controls for calendars, weather and to-dos.
 
-Open **Settings → Calendar** for the month grid and tap **Notes** for to-dos. Back from the month returns to Settings when opened there.
+Settings shows up to three items per page. Open **Settings → Calendar** for the month grid or **Settings → Notes** on page 2 for to-dos. Weather and Forecast are on Settings page 3. Back from the month returns to Settings when opened there.
 
 ## v3.0.12
 
@@ -346,7 +351,7 @@ Choose **Settings → Watch Faces → Animation**. Tap the animation to cycle cl
 
 ### Check off tasks by touch
 
-From the dashboard tap the date, then Notes. Tap the checkbox to toggle completion. Tap the text to open the full note. Completed items show a check and strikethrough. Changes are saved immediately on the clock. In an already open browser use Refresh in the notes panel to see changes after finishing any unsaved edits.
+Open Settings → Notes. Tap the checkbox to toggle completion. Tap the text to open the full note. Completed items show a check and strikethrough. Changes are saved immediately on the clock. In an already open browser use Refresh in the notes panel to see changes after finishing any unsaved edits.
 
 ### Remembered watch face
 
@@ -434,11 +439,11 @@ Reload the web page after flashing. Edit and save older notes once to generate c
 
 Swipe vertically on the list or tap Up and Down to move through entries. Five rows fit on the display, with larger checkboxes and a divider between notes. The bottom range shows the visible rows and total. Tap the checkbox to toggle the task. The web list scrolls independently.
 
-The Notes header, note previews, reader and calendar events draw 🇺🇦 blue above yellow using the panel calibration. The old flag color override is ignored. Existing two-band previews are recognized automatically. For older monochrome notes reload the web UI and save the note again with 🇺🇦 among the first four emoji.
+The To-dos header shows completion progress. Note previews, the reader and calendar events still draw 🇺🇦 blue above yellow using the panel calibration. The old flag color override is ignored. Existing two-band previews are recognized automatically. For older monochrome notes reload the web UI and save the note again with 🇺🇦 among the first four emoji.
 
 ### Full-screen notes
 
-Open Calendar → Notes and tap the text. The reader wraps words, splits long unbroken strings and supports English and Ukrainian. Use Next or Previous when shown. Done or Undo changes completion and Back returns to the same scroll position. The existing limit of 120 UTF-8 bytes still applies. Characters outside the embedded font or the stored emoji previews may appear as question marks.
+Open Settings → Notes and tap the text. The reader wraps words, splits long unbroken strings and supports English and Ukrainian. Use Next or Previous when shown. Done or Undo changes completion and Back returns to the same scroll position. The existing limit of 120 UTF-8 bytes still applies. Characters outside the embedded font or the stored emoji previews may appear as question marks.
 
 ### Seven-day weather
 
@@ -477,3 +482,11 @@ Tap **List** below the hourly graph or on the **Now** screen to compare six hour
 ![Hourly forecast example](doc/images/hourly-list.png)
 
 Tap either forecast date on the main clock to open its hourly graph. Tap **Temp**, **Humidity**, **Precip.** or **Wind** to change the chart. Tap a point to see all four readings for that hour. The Wind chart shows hourly speed in km/h or mph and the highest forecast speed with its first occurrence. On the temperature, humidity and wind charts, the bars show the hourly chance of precipitation on the right-hand 0–100% scale. Tap **Precip. bars** to hide or restore them. The line uses the left scale. Tap **Details** for more conditions. Tap **Moon Phase** below the two dates to see today’s Moon and the next six days. The phase, illumination and lunar age are offline estimates for the displayed date using a mean lunar cycle. Tap **Back** to return to the clock.
+
+### Agenda watch face and planner API
+
+Select **Settings → Watch Faces → page 3 → Agenda**. Tap the purple open-task count for To-dos, the date for Calendar, or the solar card for Forecast. Tap the top-right gear for Settings or double-tap the time for World Time.
+
+The middle card shows today's events marked Show on clock. Use the arrows to browse, then tap the title to open the event. Each minute the face selects the next timed event, falling back to the first entry. The lower card uses forecast data for sunrise and sunset. If those times are unavailable, tap Forecast to load weather.
+
+See [To-dos and calendar API](PLANNER-API.md) for authenticated JSON examples.

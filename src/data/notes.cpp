@@ -4,6 +4,7 @@
 static_assert(offsetof(Notes::Item,count)==640,"Old note layout changed");
 namespace Notes {
 bool changed=false;
+uint32_t generation=0;
 static Preferences store;
 static bool ready(){
     static bool opened=false;
@@ -24,7 +25,7 @@ bool write(int slot,const Item &item){
     char key[]={'n',char('0'+slot),0};
     const size_t n=item.count?641+item.count*sizeof(Icon):640;
     bool ok=item.version ? store.putBytes(key,&item,n)==n : store.remove(key);
-    if(ok)changed=true;
+    if(ok){changed=true;++generation;}
     return ok;
 }
 }

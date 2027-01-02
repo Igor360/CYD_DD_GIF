@@ -14,6 +14,7 @@ void drawWifiIndicator();
 
 
 // --- Navigation / settings icons ---
+void drawSettingsGear(int left,int top,uint16_t ink);
 void drawSettingsIcon();
 void drawArrowBack( int x, int y, uint16_t color );
 void drawArrowDown( int x, int y, uint16_t color );

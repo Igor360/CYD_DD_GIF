@@ -92,7 +92,7 @@ bool invertColors = false;  // Menu inversion preference
 bool displayFlipped = false; // true = rotation 3 (180° flipped), false = rotation 1 (normal)
 
 // ================= OTA UPDATE GLOBALS =================
-const char *FIRMWARE_VERSION = "3.0.13";  // CURRENT VERSION
+const char *FIRMWARE_VERSION = "3.0.14";  // CURRENT VERSION
 const char *VERSION_CHECK_URL = "";
 const char *FIRMWARE_URL = "";
 
@@ -612,7 +612,8 @@ void loop() {
         const bool timeHit=((currentState==CLOCK || currentState==SIMPLE_CLOCK) &&
                             x>=160 && x<=300 && y>=32 && y<120) ||
                            (currentState==DATE_CLOCK &&
-                            (TimeTools::isFace(clockFaceIndex) ? ((y<43 || (y<107 && !TimeTools::listOpen(clockFaceIndex-TimeTools::firstFace))) && !Layout::back.hit(x,y)) :
+                            (clockFaceIndex==AgendaFace::face ? AgendaFace::target(x,y)==AgendaFace::Clock :
+                             TimeTools::isFace(clockFaceIndex) ? ((y<43 || (y<107 && !TimeTools::listOpen(clockFaceIndex-TimeTools::firstFace))) && !Layout::back.hit(x,y)) :
                              clockFaceIndex==WorldTime::face ? y<210 :
                              clockFaceIndex==0 ? y<156 :
                              clockFaceIndex==ChristmasClock::face ? x>=125 && y>=65 && y<156 :
@@ -636,10 +637,11 @@ void loop() {
                 if(toolFromClock)showHome();
                 else {currentState=SETTINGS;drawSettingsScreen();}
             }
-        }else if(menuHit==8){
+        }else if(menuHit==8 || menuHit==Layout::notesId){
             calendarFromSettings=true;
             currentState=MONTH_CALENDAR;
-            openCalendar();
+            if(menuHit==Layout::notesId)openNotes();
+            else openCalendar();
         }else if(menuHit==7){
             enterForecast(-1);
         }else if(menuHit==1){
@@ -690,6 +692,17 @@ void loop() {
             if(calendarBack(x,y)){
                 currentState=SETTINGS;
                 drawSettingsScreen();
+            }
+        }else if(currentState==DATE_CLOCK && clockFaceIndex==AgendaFace::face && !timeHit){
+            auto action=AgendaFace::target(x,y);
+            if(action==AgendaFace::Settings){
+                currentState=SETTINGS;
+                drawSettingsScreen();
+            }else if(action==AgendaFace::Weather)enterForecast(-1);
+            else{
+                if(!AgendaFace::browse(action))currentState=MONTH_CALENDAR;
+                AgendaFace::tap(action);
+                lastSec=-1;
             }
         }else if(currentState==DATE_CLOCK && F::calendarHit(clockFaceIndex,x,y,compactDate)){
             currentState=MONTH_CALENDAR;
@@ -772,7 +785,7 @@ void loop() {
         const bool matrixForecast=combined || clockFaceIndex==MatrixClock::forecastFace;
         const bool animated=matrixForecast || matrixCalendar || clockFaceIndex==MatrixClock::face || NewYearClock::matches(clockFaceIndex) || clockFaceIndex==ChristmasClock::face;
         const bool weatherCalendar=clockFaceIndex==CalendarClock::weatherFace;
-        const bool needsWeather=ModernClock::active(clockFaceIndex) || matrixForecast || weatherCalendar || (clockFaceIndex>0 && clockFaceIndex<MatrixClock::face);
+        const bool needsWeather=clockFaceIndex==AgendaFace::face || ModernClock::active(clockFaceIndex) || matrixForecast || weatherCalendar || (clockFaceIndex>0 && clockFaceIndex<MatrixClock::face);
         if(needsWeather && WiFi.status()==WL_CONNECTED && cityName!="" &&
            (!lastWeatherUpdate || millis()-lastWeatherUpdate>WEATHER_UPDATE_INTERVAL)){
             weatherCity=cityName;
@@ -803,6 +816,7 @@ void loop() {
                     TimeTools::draw(clockFaceIndex-TimeTools::firstFace,true);
                     lastAnimationFrame=now;
                 }
+                else if(clockFaceIndex==AgendaFace::face)AgendaFace::draw(ti);
                 else if(clockFaceIndex==WorldTime::face)WorldTime::draw(visible);
                 else if(ModernClock::active(clockFaceIndex))ModernClock::draw(clockFaceIndex,ti,visible);
                 else if(clockFaceIndex)drawWeatherClock(clockFaceIndex,ti,visible);
@@ -810,7 +824,7 @@ void loop() {
                 lastSec=ti.tm_sec;
                 repaint=true;
             }
-            if(updateEventBanner(ti,repaint,EventBanner::View::Date))repaint=true;
+            if(clockFaceIndex!=AgendaFace::face && updateEventBanner(ti,repaint,EventBanner::View::Date))repaint=true;
         }
     }else if(simple){
         struct tm ti{};

@@ -404,6 +404,10 @@ void drawWifiIndicator() {
 
 void drawSettingsIcon() {
     const uint16_t ink=(themeMode==THEME_WHITE || themeMode==THEME_YELLOW)?TFT_BLACK:TFT_WHITE;
+    drawSettingsGear(295,211,ink);
+}
+
+void drawSettingsGear(int left,int top,uint16_t ink) {
     // Transparent, symmetric 15 px outline. Keep the original large touch target.
     static constexpr uint16_t gear[]={
         0x01c0,0x0140,0x1a2c,0x2412,0x2002,
@@ -412,7 +416,7 @@ void drawSettingsIcon() {
     };
     for(int y=0;y<15;y++)
         for(int x=0;x<15;x++)
-            if(gear[y] & (1u<<x))tft.drawPixel(295+x,211+y,ink);
+            if(gear[y] & (1u<<x))tft.drawPixel(left+x,top+y,ink);
 }
 
 void drawArrowBack( int x, int y, uint16_t color ) {

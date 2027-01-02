@@ -7,6 +7,7 @@ constexpr int rowAt(int y){
 }
 }
 void openCalendar();
+void openNotes();
 bool refreshCalendar();
 bool calendarBack(int x,int y);
 bool notesVisible();

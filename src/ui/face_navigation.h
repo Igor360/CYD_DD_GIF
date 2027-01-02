@@ -1,4 +1,5 @@
 #pragma once
+#include "agenda_face.h"
 #include "calendar_clock.h"
 #include "world_time.h"
 #include "time_tools.h"
@@ -21,7 +22,7 @@ constexpr Face faces[]={
     {MatrixClock::forecastFace,"Matrix Forecast"}, {MatrixClock::combinedFace,"Matrix Planner"},
     {CalendarClock::face,"Calendar"}, {CalendarClock::weatherFace,"Weather Calendar"},
     {NewYearClock::face,"New Year"}, {ChristmasClock::face,"Christmas"}, {NewYearClock::lightFace,"New Year Light"},
-    {NewYearClock::villageFace,"New Year Village"}
+    {NewYearClock::villageFace,"New Year Village"}, {AgendaFace::face,"Agenda"}
 };
 constexpr int count=sizeof(faces)/sizeof(faces[0]), perPage=8;
 constexpr int pages=(count+perPage-1)/perPage;

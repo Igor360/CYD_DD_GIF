@@ -83,7 +83,7 @@ void text(const char *s,int x,int y,int font,uint16_t color,uint16_t paper=bg){
     tft.setTextColor(color,paper);
     tft.drawString(s,x,y,font);
 }
-void button(SettingsLayout::Box b,const char *s,bool active=false){
+void button(SettingsLayout::Box b,const char *s,bool active=false,bool heading=false){
     if(classic){
         uint16_t fill=active?mint:card;
         tft.fillRoundRect(b.x,b.y,b.w,b.h,8,fill);
@@ -92,7 +92,8 @@ void button(SettingsLayout::Box b,const char *s,bool active=false){
     }
     uint16_t fill=card;
     Outline::box(b.x,b.y,b.w,b.h,8,fill);
-    text(s,b.x+b.w/2,b.y+b.h/2,2,SettingsUI::ink(),fill);
+    if(heading)Outline::heading(s,b.x+b.w/2,b.y+b.h/2,SettingsUI::ink(),fill);
+    else text(s,b.x+b.w/2,b.y+b.h/2,2,SettingsUI::ink(),fill);
 }
 void formatTime(char *out,size_t size,uint64_t value){
     unsigned seconds=value/1000;
@@ -227,7 +228,7 @@ void draw(int tool,bool face){
     char title[20];
     snprintf(title,sizeof title,"%s",viewing?"SPLITS":choosing?"TEMPLATES":names[tool]);
     if(editing)snprintf(title,sizeof title,"ALARM %d",alarmSlot+1);
-    button({87,5,146,34},failed?"SAVE FAILED":title);
+    button({87,5,146,34},failed?"SAVE FAILED":title,false,true);
     if(!failed)icon(tool,102,22,face?mint:SettingsUI::accent());
     time_t epoch=time(nullptr);
     tm local{};

@@ -1,3 +1,4 @@
+#include "planner_api.h"
 #include "../ui/time_tools.h"
 #include "../ui/alarm_sound.h"
 #include "../data/events.h"
@@ -128,6 +129,28 @@ void pushNotification(bool verify){
             return;
     }
 }
+void plannerWrite(bool events){
+    if(!check())return;
+    String type=web.header("Content-Type");
+    type.toLowerCase();
+    if(!type.startsWith("application/json"))return reply(415,"Use application/json.");
+    String body=web.arg("plain");
+    if(body.length()>1024)return reply(413,"Body exceeds 1024 bytes.");
+    JsonDocument doc;
+    if(deserializeJson(doc,body) || !doc.is<JsonObject>())return reply(400,"Invalid JSON object.");
+    int slot=-1;
+    uint32_t version=esp_random()|1u;
+    auto obj=doc.as<JsonObjectConst>();
+    int status=events?PlannerApi::mutate<Agenda::Event,Agenda::capacity>(obj,version,slot)
+                     :PlannerApi::mutate<Notes::Item,Notes::capacity>(obj,version,slot);
+    if(status>=400)return reply(status,status==409?"Refresh the version.":status==507?"No free slots.":
+        status==404?"Item missing.":status==500?"Storage error.":"Check operation and fields.");
+    if(obj["op"]=="delete")version=0;
+    char result[72];
+    snprintf(result,sizeof result,"{\"slot\":%d,\"version\":\"%lu\"}",slot,(unsigned long)version);
+    web.sendHeader("Cache-Control","no-store");
+    web.send(status,"application/json",result);
+}
 void listEvents(){
     if(!check())return;
     if(!Agenda::load())return reply(500,"Calendar storage unavailable.");
@@ -138,8 +161,10 @@ void listEvents(){
     char today[12]={};
     if(localtime_r(&now,&ti)&&ti.tm_year>=100)strftime(today,sizeof today,"%Y-%m-%d",&ti);
     doc["today"]=String(today);
+    int slot=0;
     for(const auto &e:Agenda::entries){
         auto row=rows.add<JsonObject>();
+        row["slot"]=slot++;
         row["version"]=String(e.version);
         row["date"]=String(e.date);
         row["time"]=String(e.time);
@@ -187,6 +212,7 @@ void listNotes(){
         Notes::Item item{};
         if(!Notes::read(i,item))return reply(500,"Cannot read notes.");
         auto row=rows.add<JsonObject>();
+        row["slot"]=i;
         row["version"]=String(item.version);
         row["text"]=String(item.text);
         row["done"]=bool(item.done);
@@ -396,6 +422,10 @@ void clockWebPoll(){
             if(!TimeTools::setAlarmSound(id))return reply(500,"Could not save alarm sound.");
             reply(200,"Saved for all three daily alarms.");
         });
+        web.on("/api/events",HTTP_GET,listEvents);
+        web.on("/api/events",HTTP_POST,[]{plannerWrite(true);});
+        web.on("/api/todos",HTTP_GET,listNotes);
+        web.on("/api/todos",HTTP_POST,[]{plannerWrite(false);});
         web.on("/events",HTTP_GET,listEvents);
         web.on("/events",HTTP_POST,saveEvent);
         web.on("/notes",HTTP_GET,listNotes);
